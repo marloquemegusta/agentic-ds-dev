@@ -100,7 +100,7 @@ foreach ($d in @($config.defines)) { if ($d) { $defineList.Add("$d") } }
 if ($config.variants -and $config.variants.PSObject.Properties[$Variant]) {
     foreach ($d in @($config.variants.$Variant.defines)) { if ($d) { $defineList.Add("$d") } }
 }
-foreach ($d in $Define) { if ($d) { $defineList.Add("$d") } }
+foreach ($d in @($Define | ForEach-Object { "$_".Split(',') })) { if ($d.Trim()) { $defineList.Add($d.Trim()) } }
 $ldflags = if ($withProbe) { '-Wl,--wrap=fopen -Wl,--wrap=open' } else { '' }
 $cflags = ($defineList | ForEach-Object { if ($_.StartsWith('-')) { $_ } else { "-D$_" } }) -join ' '
 

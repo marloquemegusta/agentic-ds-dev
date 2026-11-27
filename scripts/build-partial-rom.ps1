@@ -3,7 +3,9 @@ param(
     [Parameter(Mandatory)] [string]$ProjectPath,
     [Parameter(Mandatory)] [string]$Variant,
     # Contract file, or its name (then <project>\.ds-game-dev\partial\<name>.txt). Its folder holds catalogo.json.
-    [Parameter(Mandatory)] [string]$Contract,
+    # Mandatory unless -Record (there it only supplies the catalog and the work-folder name; without it
+    # <project>\.ds-game-dev\partial\catalogo.json is used).
+    [string]$Contract,
     # Scenarios (files or * patterns, relative to the project) that play what the ROM is for.
     # Mandatory: the verification only proves what they open; nothing is guessed.
     [string[]]$Scenarios,
@@ -12,6 +14,12 @@ param(
     # Instead of verifying: runs the scenarios on a probe build with ALL of nitrofiles/ and prints the
     # concepts they opened (a starting point for a contract).
     [switch]$Record,
+    # With -Record: writes the opened files as a contract of loose files ('archivo: <path>' lines) to <path>.
+    # It REPLACES -Contract as the thing to verify.
+    [string]$WriteContract,
+    # Extra defines for build-project.ps1 (recording and verification), e.g. -Define ARPG_BOXEO=1,FOO=2.
+    # A single comma-separated string is split too (it is how -File delivers a list).
+    [string[]]$Define = @(),
     # Contact sheet of each scenario's captures.
     [switch]$Look
 )
@@ -30,7 +38,10 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)
 if (-not $Scenarios -or $Scenarios.Count -eq 0) {
     throw 'Falta -Scenarios: indica al menos un escenario (o patron) que juegue lo que la ROM debe poder hacer.'
 }
-$contractPath = if (Test-Path -LiteralPath $Contract -PathType Leaf) { (Resolve-Path -LiteralPath $Contract).Path }
+$Define = @($Define | ForEach-Object { "$_".Split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+if (-not $Contract -and -not $Record) { throw 'Falta -Contract (solo es opcional con -Record).' }
+$contractPath = if (-not $Contract) { Join-Path $project ".ds-game-dev\partial\$Variant.txt" }
+                elseif (Test-Path -LiteralPath $Contract -PathType Leaf) { (Resolve-Path -LiteralPath $Contract).Path }
                 else { Join-Path $project ".ds-game-dev\partial\$Contract.txt" }
 $scenarioFiles = @(foreach ($s in $Scenarios) {
     $p = if ([IO.Path]::IsPathRooted($s)) { $s } else { Join-Path $project $s }
@@ -94,9 +105,10 @@ function Get-RomOf([string]$Suffix) {
     Join-Path (Split-Path -Parent $base) ("{0}-{1}.nds" -f [IO.Path]::GetFileNameWithoutExtension($base), $Suffix)
 }
 
+$defArgs = if ($Define.Count -gt 0) { @('-Define', ($Define -join ',')) } else { @() }
 if ($Record) {
     Write-Output "== build con sonda y nitrofiles/ completo ($Variant) =="
-    & powershell -NonInteractive -ExecutionPolicy Bypass -File $buildScript -ProjectPath $project -Variant $Variant -NitroTrace | Out-Host
+    & powershell -NonInteractive -ExecutionPolicy Bypass -File $buildScript -ProjectPath $project -Variant $Variant -NitroTrace @defArgs | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'La build de grabacion fallo.' }
     $rom = Get-RomOf "$Variant-trace"
     $catalog = Read-PartialCatalog $contractPath
@@ -107,13 +119,24 @@ if ($Record) {
         if ($p -eq 'soundbank.bin' -or -not (Test-Path -LiteralPath (Join-Path $nitroRoot $p) -PathType Leaf)) { continue }
         foreach ($m in (Find-PartialConcepts $catalog $p)) { [void]$need.Add($m.Concept) }
     }
-    Write-Output "PARTIAL_RECORD opened=$($opened.Count) concepts: $($need -join ' ')"
+    $files = @($opened | Where-Object { $_ -ne 'soundbank.bin' -and (Test-Path -LiteralPath (Join-Path $nitroRoot $_) -PathType Leaf) } |
+    ForEach-Object { ($_ -replace '^nitro:/', '') -replace '\\', '/' } | ForEach-Object { $_.TrimStart('/') } | Sort-Object -Unique -CaseSensitive)
+foreach ($f in $files) { Write-Output "PARTIAL_RECORD_FILE $f" }
+if ($WriteContract) {
+    $dest = if ([IO.Path]::IsPathRooted($WriteContract)) { $WriteContract } else { Join-Path $project $WriteContract }
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+    $hdr = "# Contrato AUTOGENERADO por build-partial-rom.ps1 -Record (variante $Variant): archivos que abrieron los escenarios. No es de conceptos; regenerar en vez de editar."
+    $lines = @($hdr) + @($files | ForEach-Object { "archivo: $_" })
+    [IO.File]::WriteAllText($dest, (($lines -join "`n") + "`n"), $utf8)
+    Write-Output "PARTIAL_RECORD_CONTRACT $dest files=$($files.Count)"
+}
+Write-Output "PARTIAL_RECORD opened=$($opened.Count) concepts: $($need -join ' ')"
     Write-Output '(solo lo que los escenarios tocaron; anade a mano lo que no jueguen, p.ej. remates)'
     exit 0
 }
 
 Write-Output "== build parcial ($Variant, contrato $contractPath) =="
-$buildArgs = @('-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $buildScript, '-ProjectPath', $project, '-Variant', $Variant, '-Contract', $contractPath)
+$buildArgs = @('-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $buildScript, '-ProjectPath', $project, '-Variant', $Variant, '-Contract', $contractPath) + $defArgs
 if ($OutputRom) { $buildArgs += @('-OutputRom', $OutputRom) }
 $buildOut = & powershell @buildArgs
 $buildOut | Out-Host

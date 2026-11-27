@@ -33,3 +33,18 @@ Upload: `upload-rom.ps1 -ProjectPath <wt> -RomPath <rom> -ConfirmUpload` (remote
 
 `build-partial-rom.ps1 ... -Record -Scenarios <...>`: builds with the probe and the full `nitrofiles/`, plays the scenarios and prints `PARTIAL_RECORD concepts: ...`. It only sees what they touch (finishers never done are missing): edit by hand, then verify.
 `build-project.ps1 -NitroTrace` is that same probe build (tree `<v>-trace`).
+
+## Mini ROM (contract recorded from what a scenario opens)
+
+For a feature with its own `-Define` variant: record which files its scenario opens, turn them into a contract of loose files and verify with the same defines. Write the contract next to `catalogo.json` (the catalog is read from the contract's folder and its coverage check still runs).
+
+```powershell
+# 1. Record (-Contract is optional here; without it the catalog is <project>\.ds-game-dev\partial\catalogo.json)
+build-partial-rom.ps1 -ProjectPath <wt> -Variant mini-x -Define FEATURE_X=1,OTHER=2 -Scenarios 'scenarios\x.json' -Record -WriteContract .ds-game-dev\partial\x-grabado.txt
+# 2. Verify with the recorded contract (it replaces -Contract when both are given in -Record; here it IS the -Contract)
+build-partial-rom.ps1 -ProjectPath <wt> -Variant mini-x -Define FEATURE_X=1,OTHER=2 -Contract .ds-game-dev\partial\x-grabado.txt -Scenarios 'scenarios\x.json'
+```
+
+- `-Record` prints one `PARTIAL_RECORD_FILE <path under nitrofiles/>` per opened file (sorted) and, with `-WriteContract`, writes them as `archivo:` lines under a `# autogenerado` header (`PARTIAL_RECORD_CONTRACT <path> files=N`). The contract is the only output to use; `-Contract` in `-Record` just supplies the catalog for the concept hint.
+- `-Define` takes a list or one comma-separated string; it goes to `build-project.ps1` in both phases. The variant name may be any free name (it need not exist in `project.json`).
+- The recording sees only what the scenario opens; verification proves the same scenario still works. Files opened by other paths (finishers not played) are not covered.

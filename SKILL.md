@@ -57,6 +57,7 @@ The first WSL call can cost ~30 s (cold start); the scripts keep WSL warm after 
 | `variants` | `{name: {defines: [...]}}`; `-Variant name` builds `<rom stem>-<name>.nds` in its own tree |
 | `hostTests` | Extra commands run by `run-host-tests.ps1` (cmd.exe, project root); `tests/c/test_*.c` are found automatically |
 | `scenarioDirectory` | Where `run-scenarios.ps1` looks (default `scenarios`) |
+| `bootCheck` | `{scenario}`: smoke scenario (path relative to project) that `upload-rom.ps1` runs on the exact ROM before any FTP; fail = `BOOT_CHECK_FAILED`, no upload. No field = `NO_BOOT_CHECK` warning |
 | `romUploadName` | Remote file name on the SD card; do not override it unless asked |
 | `icon` | Optional banner icon |
 
@@ -168,6 +169,8 @@ about audio, timing or hardware. Hardware-only crashes: the `ds_crash` log on th
   open it; do not retry blindly. Settings come from `config/ftp.json`, the
   project's `romUploadName`, an optional gitignored `.ds-game-dev/ftp.local.json`,
   then parameters.
+- Boot check: with `bootCheck` declared, upload (also `-DryRun`) runs that scenario on the ROM first; `-SkipBootCheck` only if the user asks. Default upload cap is 1200 s (`-MaxTimeSeconds`).
+- `build-project.ps1` writes `include/build_tag.h` (`#define BUILD_TAG "branch@commit7"`, `*` = uncommitted source/include) and `gitBranch/gitCommit/buildTag` in buildinfo; the game can show it on screen. Report `buildTag` to the user.
 - Report remote file, size, branch, commit and variant from `FTP_UPLOAD_RESULT`,
   and what the user should look for on the console. Flag a non-default variant
   (perf, debug) to the user as such.

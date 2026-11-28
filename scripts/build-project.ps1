@@ -125,7 +125,15 @@ if (Test-Path -LiteralPath $tagDir) {
     $tagFile = Join-Path $tagDir 'build_tag.h'
     $tagText = "#define BUILD_TAG `"$buildTag`"`n"
     $old = if (Test-Path -LiteralPath $tagFile) { [IO.File]::ReadAllText($tagFile) } else { $null }
-    if ($old -ne $tagText) { [IO.File]::WriteAllText($tagFile, $tagText, (New-Object System.Text.UTF8Encoding($false))) }
+    if ($old -ne $tagText) {
+        [IO.File]::WriteAllText($tagFile, $tagText, (New-Object System.Text.UTF8Encoding($false)))
+        # make's .d files may not list build_tag.h (first build, __has_include): touch its users so they recompile.
+        $srcDir = Join-Path $project 'source'
+        if (Test-Path -LiteralPath $srcDir) {
+            $now = Get-Date
+            foreach ($f in (Get-ChildItem -LiteralPath $srcDir -Recurse -File -Include *.c,*.cpp,*.h | Select-String -SimpleMatch 'build_tag.h' -List)) { (Get-Item -LiteralPath $f.Path).LastWriteTime = $now }
+        }
+    }
 }
 $ldflags = if ($withProbe) { '-Wl,--wrap=fopen -Wl,--wrap=open' } else { '' }
 $cflags = ($defineList | ForEach-Object { if ($_.StartsWith('-')) { $_ } else { "-D$_" } }) -join ' '

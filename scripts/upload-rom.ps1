@@ -4,8 +4,12 @@ param(
     # Defaults to the project's "rom" from .ds-game-dev/project.json.
     [string]$RomPath,
     [switch]$ConfirmUpload,
-    # Tope de la subida en segundos (por defecto 240 para ROMs pesadas o redes lentas).
-    [int]$MaxTimeSeconds = 240,
+    # Tope de la subida en segundos (por defecto 1200 = 20 min; ROMs pesadas o redes lentas).
+    [int]$MaxTimeSeconds = 1200,
+    # Salta la prueba de arranque (project.json "bootCheck"); solo si el usuario lo pide.
+    [switch]$SkipBootCheck,
+    # Escenario(s) de la prueba de arranque (relativos al proyecto); manda sobre buildinfo bootScenarios y project.json bootCheck.
+    [string[]]$BootScenario,
     # Runs the ROM checks (sha, stale, variant) and stops before touching the network.
     [switch]$DryRun,
     [string]$HostName,
@@ -82,8 +86,46 @@ if ($variant -ne 'default') {
     Write-Warning "ROM de variante '$variant' (perf/debug), no la de produccion: avisa al usuario de que es esa."
 }
 
+# Boot check: run the project's smoke scenario on this exact ROM before any FTP.
+$buildTag = if ($info) { "$($info.buildTag)" } else { '' }
+if ($SkipBootCheck) {
+    Write-Warning 'BOOT_CHECK_SKIPPED: prueba de arranque omitida por -SkipBootCheck.'
+} else {
+    # Precedence: -BootScenario > buildinfo bootScenarios (mini ROM) > project.json bootCheck (default variant only).
+    $bcList = @()
+    if ($BootScenario) { $bcList = @($BootScenario | ForEach-Object { "$_".Split(',') } | Where-Object { $_ }) }
+    elseif ($info -and @($info.bootScenarios | Where-Object { $_ }).Count -gt 0) { $bcList = @($info.bootScenarios | Where-Object { $_ }) }
+    elseif ($variant -eq 'default' -and $config.bootCheck -and $config.bootCheck.scenario) { $bcList = @("$($config.bootCheck.scenario)") }
+    if ($bcList.Count -eq 0 -and $variant -ne 'default') {
+        Stop-Ds 'BOOT_CHECK_FAILED: mini ROM sin escenario de arranque: pasa -BootScenario'
+    }
+    if ($bcList.Count -eq 0) {
+        Write-Output 'NO_BOOT_CHECK: el proyecto no declara "bootCheck" en project.json; la ROM no se ha probado antes de subir.'
+    } else {
+        $bcStamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+        $bcNames = $bcList -join ','
+        $allShots = @()
+        $n = 0
+        foreach ($sc in $bcList) {
+            $n++
+            $bcScenario = if ([IO.Path]::IsPathRooted($sc)) { $sc } else { Join-Path $projectFull $sc }
+            if (-not (Test-Path -LiteralPath $bcScenario)) { Stop-Ds "BOOT_CHECK_FAILED: no existe el escenario $bcScenario" }
+            $bcOut = Join-Path $projectFull ('artifacts\bootcheck\' + $bcStamp + '-' + $n)
+            $bcLog = & (Join-Path $PSScriptRoot 'run-scenario.ps1') -ScenarioPath $bcScenario -ProjectPath $projectFull -RomPath $rom -OutputPath $bcOut 2>&1 | ForEach-Object { "$_" }
+            $bcExit = $LASTEXITCODE
+            $bcLog | Select-Object -Last 15 | ForEach-Object { Write-Output $_ }
+            $shots = @(Get-ChildItem -LiteralPath $bcOut -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -eq '.png' } | Select-Object -ExpandProperty FullName)
+            $allShots += $shots
+            $shotList = if ($shots.Count) { ($shots | Select-Object -First 8) -join '; ' } else { "(sin capturas) salida: $bcOut" }
+            if ($bcExit -ne 0) { Stop-Ds "BOOT_CHECK_FAILED exit=$bcExit scenario=$sc capturas: $shotList" }
+        }
+        $shotList = if ($allShots.Count) { ($allShots | Select-Object -First 8) -join '; ' } else { '(sin capturas)' }
+        Write-Output "BOOT_CHECK_OK scenarios=$bcNames capturas: $shotList"
+    }
+}
+
 if ($DryRun) {
-    Write-Output "FTP_UPLOAD_RESULT=DRYRUN remote=$remote size=$localSize age_min=$romAge variant=$variant checks=OK"
+    Write-Output "FTP_UPLOAD_RESULT=DRYRUN remote=$remote size=$localSize age_min=$romAge variant=$variant buildTag=$buildTag checks=OK"
     exit 0
 }
 
@@ -117,5 +159,5 @@ $dirty = (& git -C $romDir status --porcelain --untracked-files=no 2>$null | Mea
 $ErrorActionPreference = 'Stop'
 $state = if (-not $commit) { 'sin git' } elseif ($dirty -gt 0) { "$dirty-cambios-sin-commit" } else { 'limpio' }
 
-Write-Output "FTP_UPLOAD_RESULT=PASS remote=$remote size=$remoteSize age_min=$romAge variant=$variant branch=$branch commit=$commit tree=$state"
+Write-Output "FTP_UPLOAD_RESULT=PASS remote=$remote size=$remoteSize age_min=$romAge variant=$variant buildTag=$buildTag branch=$branch commit=$commit tree=$state"
 exit 0

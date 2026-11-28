@@ -36,6 +36,8 @@ Upload: `upload-rom.ps1 -ProjectPath <wt> -RomPath <rom> -ConfirmUpload` (remote
 
 ## Mini ROM (contract recorded from what a scenario opens)
 
+A successful verify writes the `-Scenarios` into the ROM's buildinfo (`bootScenarios`); `upload-rom.ps1` boot-checks the mini ROM with exactly those (override: `-BootScenario`). A mini ROM built with plain `build-project.ps1` needs `-BootScenario <scn>` at build or upload time.
+
 For a feature with its own `-Define` variant: record which files its scenario opens, turn them into a contract of loose files and verify with the same defines. Write the contract next to `catalogo.json` (the catalog is read from the contract's folder and its coverage check still runs).
 
 ```powershell

@@ -30,13 +30,13 @@ offline run). Setup details: `README.md`.
 | :--- | :--- |
 | `check-toolchain.ps1` | `[-ProjectPath]`; `DS_CHECK` lines, `DS_TOOLCHAIN=PASS\|INCOMPLETE` |
 | `scaffold-project.ps1` | `-ProjectPath [-Title]`; layout, `project.json`, starter ROM source, smoke scenario, C test |
-| `build-project.ps1` | `-ProjectPath [-Variant a[,b,c]] [-Define NAME=VAL] [-OutputRom] [-Clean]`; `DS_BUILD=PASS ... warnings= new_warnings= seconds=` (varias variantes: `DS_BUILD_ALL=`) |
+| `build-project.ps1` | `-ProjectPath [-Variant a[,b,c]] [-Define NAME=VAL] [-OutputRom] [-Clean] [-Contract] [-NitroTrace] [-BootScenario]`; `DS_BUILD=PASS ... warnings= new_warnings= seconds=` (varias variantes: `DS_BUILD_ALL=`) |
 | `run-host-tests.ps1` | `-ProjectPath [-Filter] [-TailLines]`; `DS_HOST_TESTS=PASS\|FAIL` |
 | `run-scenario.ps1` | `-ScenarioPath [-ProjectPath] [-RomPath] [-OutputPath] [-MapPath] [-StatesDir] [-Jit] [-NoSkipRender]`; `DSM_SCENARIO_RESULT=` |
 | `run-scenarios.ps1` | `-ProjectPath [-Filter 'wild*'] [-Tag] [-RomPath] [-OutputPath] [-StatesDir] ...`; one process, `DSM_SUITE_RESULT=`, `DS_SUITE_NONPASS=` |
 | `look.py` | `python look.py <out_dir> [--screen top\|bottom\|both] [--crop x,y,w,h] [--scale N] [--sheet] [--match GLOB] [--gif] [--fps 15] [--out DIR]`; PNG/crop x scale (NEAREST)/contact sheet/GIF + PASS/FAIL summary; `-Look` on `run-scenario(s).ps1` runs it with `--sheet` |
 | `validate-gdb.ps1` | `-RomPath [-ProjectPath] [-ElfPath] [-Breakpoint main] [-Port] [-Frames] [-TimeoutSeconds]` |
-| `upload-rom.ps1` | `-ProjectPath [-RomPath] (-ConfirmUpload \| -DryRun) [-RemoteName]`; `FTP_UPLOAD_RESULT=` |
+| `upload-rom.ps1` | `-ProjectPath [-RomPath] (-ConfirmUpload \| -DryRun) [-BootScenario] [-SkipBootCheck] [-MaxTimeSeconds 1200] [-RemoteName]`; `FTP_UPLOAD_RESULT=` |
 | `fetch-device-log.ps1` | `-ProjectPath -RemoteFile /x.log [-OutDir] [-Delete]`; `DEVICE_LOG_RESULT=` |
 | `setup.ps1`, `build-runtime.ps1` | Install / rebuild the DeSmuME runtime (`README.md`, `references/desmume-agent.md`) |
 
@@ -57,6 +57,7 @@ The first WSL call can cost ~30 s (cold start); the scripts keep WSL warm after 
 | `variants` | `{name: {defines: [...]}}`; `-Variant name` builds `<rom stem>-<name>.nds` in its own tree |
 | `hostTests` | Extra commands run by `run-host-tests.ps1` (cmd.exe, project root); `tests/c/test_*.c` are found automatically |
 | `scenarioDirectory` | Where `run-scenarios.ps1` looks (default `scenarios`) |
+| `bootCheck` | `{scenario}`: smoke scenario (path relative to project) that `upload-rom.ps1` runs on the exact ROM before any FTP; fail = `BOOT_CHECK_FAILED`, no upload. No field = `NO_BOOT_CHECK` warning |
 | `romUploadName` | Remote file name on the SD card; do not override it unless asked |
 | `icon` | Optional banner icon |
 
@@ -168,6 +169,9 @@ about audio, timing or hardware. Hardware-only crashes: the `ds_crash` log on th
   open it; do not retry blindly. Settings come from `config/ftp.json`, the
   project's `romUploadName`, an optional gitignored `.ds-game-dev/ftp.local.json`,
   then parameters.
+- Boot check: with `bootCheck` declared, upload (also `-DryRun`) runs that scenario on the ROM first; `-SkipBootCheck` only if the user asks. Default upload cap is 1200 s (`-MaxTimeSeconds`).
+- Mini/partial ROMs: `build-partial-rom.ps1` (and `build-project.ps1 -BootScenario`) store `bootScenarios` in that ROM's buildinfo; the boot check runs those instead of `bootCheck`. `upload-rom.ps1 -BootScenario <path>` overrides both. A non-default ROM with none of them is `BOOT_CHECK_FAILED` (mini ROM sin escenario de arranque).
+- `build-project.ps1` writes `include/build_tag.h` (`#define BUILD_TAG "branch@commit7"`, `*` = uncommitted source/include) and `gitBranch/gitCommit/buildTag` in buildinfo; the game can show it on screen. Report `buildTag` to the user.
 - Report remote file, size, branch, commit and variant from `FTP_UPLOAD_RESULT`,
   and what the user should look for on the console. Flag a non-default variant
   (perf, debug) to the user as such.

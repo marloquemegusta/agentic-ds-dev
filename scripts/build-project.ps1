@@ -15,7 +15,9 @@ param(
     # Own tree and output: <rom>-<variant>-<contract>.nds. -NitroTrace: probe build with the full nitrofiles/
     # (tree <variant>-trace), used by build-partial-rom.ps1 -Record.
     [switch]$NitroTrace,
-    [string]$Contract
+    [string]$Contract,
+    # Project-relative scenarios that verify this (non-default) ROM; stored as buildinfo bootScenarios for upload-rom.ps1.
+    [string[]]$BootScenario = @()
 )
 
 $ErrorActionPreference = 'Stop'
@@ -101,6 +103,40 @@ if ($config.variants -and $config.variants.PSObject.Properties[$Variant]) {
     foreach ($d in @($config.variants.$Variant.defines)) { if ($d) { $defineList.Add("$d") } }
 }
 foreach ($d in @($Define | ForEach-Object { "$_".Split(',') })) { if ($d.Trim()) { $defineList.Add($d.Trim()) } }
+# Version label for the game ("branch@commit7", "*" = uncommitted source/include changes).
+# Rewritten only when it changes so make does not recompile for nothing.
+$gitBranch = 'nogit'; $gitCommit = 'nogit'; $buildTag = 'nogit'
+$ErrorActionPreference = 'Continue'
+try {
+    $c = (& git -C $project rev-parse --short=7 HEAD 2>$null)
+    if ($LASTEXITCODE -eq 0 -and $c) {
+        $gitCommit = "$c".Trim()
+        $b = (& git -C $project symbolic-ref --short -q HEAD 2>$null)
+        if (-not $b) {
+            $b = (& git -C $project name-rev --name-only --no-undefined HEAD 2>$null)
+            if ($b) { $b = ("$b" -replace '^remotes/[^/]+/','' -replace '^(heads|tags)/','' -replace '[~^].*$','') }
+        }
+        $gitBranch = if ($b) { "$b".Trim() } else { 'HEAD' }
+        $dirtyCount = (& git -C $project status --porcelain --untracked-files=no -- source include 2>$null | Where-Object { $_ -notmatch 'build_tag\.h' } | Measure-Object).Count
+        $buildTag = "$gitBranch@$gitCommit" + $(if ($dirtyCount -gt 0) { '*' } else { '' })
+    }
+} catch { }
+$ErrorActionPreference = 'Stop'
+$tagDir = Join-Path $project 'include'
+if (Test-Path -LiteralPath $tagDir) {
+    $tagFile = Join-Path $tagDir 'build_tag.h'
+    $tagText = "#define BUILD_TAG `"$buildTag`"`n"
+    $old = if (Test-Path -LiteralPath $tagFile) { [IO.File]::ReadAllText($tagFile) } else { $null }
+    if ($old -ne $tagText) {
+        [IO.File]::WriteAllText($tagFile, $tagText, (New-Object System.Text.UTF8Encoding($false)))
+        # make's .d files may not list build_tag.h (first build, __has_include): touch its users so they recompile.
+        $srcDir = Join-Path $project 'source'
+        if (Test-Path -LiteralPath $srcDir) {
+            $now = Get-Date
+            foreach ($f in (Get-ChildItem -LiteralPath $srcDir -Recurse -File -Include *.c,*.cpp,*.h | Select-String -SimpleMatch 'build_tag.h' -List)) { (Get-Item -LiteralPath $f.Path).LastWriteTime = $now }
+        }
+    }
+}
 $ldflags = if ($withProbe) { '-Wl,--wrap=fopen -Wl,--wrap=open' } else { '' }
 $cflags = ($defineList | ForEach-Object { if ($_.StartsWith('-')) { $_ } else { "-D$_" } }) -join ' '
 
@@ -426,6 +462,10 @@ $info = [ordered]@{
     rom = $destinationRom
     romSha256 = (Get-FileHash -LiteralPath $destinationRom -Algorithm SHA256).Hash.ToLowerInvariant()
     variant = $Variant
+    gitBranch = $gitBranch
+    gitCommit = $gitCommit
+    buildTag = $buildTag
+    bootScenarios = @($BootScenario | ForEach-Object { "$_".Split(',') } | Where-Object { $_ })
     tree = $treeName
     nitroFiles = $(if ($nitroOnly) { $nitroOnly.Count } else { $null })
     builtAt = (Get-Date).ToUniversalTime().ToString('o')

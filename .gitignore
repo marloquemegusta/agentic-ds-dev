@@ -22,3 +22,4 @@ runtime/build/
 *.tar.gz
 *.zip
 .codex-journal/
+.worktrees/

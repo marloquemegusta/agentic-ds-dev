@@ -170,6 +170,7 @@ about audio, timing or hardware. Hardware-only crashes: the `ds_crash` log on th
   project's `romUploadName`, an optional gitignored `.ds-game-dev/ftp.local.json`,
   then parameters.
 - Boot check: with `bootCheck` declared, upload (also `-DryRun`) runs that scenario on the ROM first; `-SkipBootCheck` only if the user asks. Default upload cap is 1200 s (`-MaxTimeSeconds`).
+- Mini/partial ROMs: `build-partial-rom.ps1` (and `build-project.ps1 -BootScenario`) store `bootScenarios` in that ROM's buildinfo; the boot check runs those instead of `bootCheck`. `upload-rom.ps1 -BootScenario <path>` overrides both. A non-default ROM with none of them is `BOOT_CHECK_FAILED` (mini ROM sin escenario de arranque).
 - `build-project.ps1` writes `include/build_tag.h` (`#define BUILD_TAG "branch@commit7"`, `*` = uncommitted source/include) and `gitBranch/gitCommit/buildTag` in buildinfo; the game can show it on screen. Report `buildTag` to the user.
 - Report remote file, size, branch, commit and variant from `FTP_UPLOAD_RESULT`,
   and what the user should look for on the console. Flag a non-default variant

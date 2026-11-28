@@ -15,7 +15,9 @@ param(
     # Own tree and output: <rom>-<variant>-<contract>.nds. -NitroTrace: probe build with the full nitrofiles/
     # (tree <variant>-trace), used by build-partial-rom.ps1 -Record.
     [switch]$NitroTrace,
-    [string]$Contract
+    [string]$Contract,
+    # Project-relative scenarios that verify this (non-default) ROM; stored as buildinfo bootScenarios for upload-rom.ps1.
+    [string[]]$BootScenario = @()
 )
 
 $ErrorActionPreference = 'Stop'
@@ -463,6 +465,7 @@ $info = [ordered]@{
     gitBranch = $gitBranch
     gitCommit = $gitCommit
     buildTag = $buildTag
+    bootScenarios = @($BootScenario | ForEach-Object { "$_".Split(',') } | Where-Object { $_ })
     tree = $treeName
     nitroFiles = $(if ($nitroOnly) { $nitroOnly.Count } else { $null })
     builtAt = (Get-Date).ToUniversalTime().ToString('o')

@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string]$ProjectPath,
     [Parameter(Mandatory)] [string]$Variant,
@@ -167,4 +167,12 @@ foreach ($k in $bad.Keys) { Write-Output "  FALTA $k  ($($bad[$k]))" }
 $status = if ($bad.Count -eq 0) { 'PASS' } else { 'FAIL' }
 Write-Output ("PARTIAL_VERIFY=$status contract=$($resolved.Name) concepts=$($resolved.Concepts -join ',') files=$($resolved.Files.Count) scenarios=$($results.Count) missing=$($bad.Count) rom=$rom size_mb={0:N1}" -f ($bytes / 1MB))
 if ($bad.Count -gt 0) { Write-Output ('PARTIAL_MISSING ' + ($bad.Keys -join ' ')); exit 1 }
+# Record in this ROM's buildinfo which scenarios verified it: upload-rom.ps1 boot-checks it with them.
+$infoFile = Get-DsBuildInfoPath $project $rom
+if (Test-Path -LiteralPath $infoFile) {
+    $bi = Get-Content -Raw -LiteralPath $infoFile | ConvertFrom-Json
+    $rel = @($scenarioFiles | ForEach-Object { if ($_.StartsWith("$project\", [StringComparison]::OrdinalIgnoreCase)) { $_.Substring($project.Length + 1).Replace('\', '/') } else { $_ } })
+    $bi | Add-Member -NotePropertyName bootScenarios -NotePropertyValue $rel -Force
+    [IO.File]::WriteAllText($infoFile, ($bi | ConvertTo-Json -Depth 4), $utf8)
+}
 Write-Output "Subir: upload-rom.ps1 -ProjectPath $project -RomPath $rom -ConfirmUpload (sube como romUploadName)"

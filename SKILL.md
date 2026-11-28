@@ -30,13 +30,13 @@ offline run). Setup details: `README.md`.
 | :--- | :--- |
 | `check-toolchain.ps1` | `[-ProjectPath]`; `DS_CHECK` lines, `DS_TOOLCHAIN=PASS\|INCOMPLETE` |
 | `scaffold-project.ps1` | `-ProjectPath [-Title]`; layout, `project.json`, starter ROM source, smoke scenario, C test |
-| `build-project.ps1` | `-ProjectPath [-Variant a[,b,c]] [-Define NAME=VAL] [-OutputRom] [-Clean]`; `DS_BUILD=PASS ... warnings= new_warnings= seconds=` (varias variantes: `DS_BUILD_ALL=`) |
+| `build-project.ps1` | `-ProjectPath [-Variant a[,b,c]] [-Define NAME=VAL] [-OutputRom] [-Clean] [-Contract] [-NitroTrace] [-BootScenario]`; `DS_BUILD=PASS ... warnings= new_warnings= seconds=` (varias variantes: `DS_BUILD_ALL=`) |
 | `run-host-tests.ps1` | `-ProjectPath [-Filter] [-TailLines]`; `DS_HOST_TESTS=PASS\|FAIL` |
 | `run-scenario.ps1` | `-ScenarioPath [-ProjectPath] [-RomPath] [-OutputPath] [-MapPath] [-StatesDir] [-Jit] [-NoSkipRender]`; `DSM_SCENARIO_RESULT=` |
 | `run-scenarios.ps1` | `-ProjectPath [-Filter 'wild*'] [-Tag] [-RomPath] [-OutputPath] [-StatesDir] ...`; one process, `DSM_SUITE_RESULT=`, `DS_SUITE_NONPASS=` |
 | `look.py` | `python look.py <out_dir> [--screen top\|bottom\|both] [--crop x,y,w,h] [--scale N] [--sheet] [--match GLOB] [--gif] [--fps 15] [--out DIR]`; PNG/crop x scale (NEAREST)/contact sheet/GIF + PASS/FAIL summary; `-Look` on `run-scenario(s).ps1` runs it with `--sheet` |
 | `validate-gdb.ps1` | `-RomPath [-ProjectPath] [-ElfPath] [-Breakpoint main] [-Port] [-Frames] [-TimeoutSeconds]` |
-| `upload-rom.ps1` | `-ProjectPath [-RomPath] (-ConfirmUpload \| -DryRun) [-RemoteName]`; `FTP_UPLOAD_RESULT=` |
+| `upload-rom.ps1` | `-ProjectPath [-RomPath] (-ConfirmUpload \| -DryRun) [-BootScenario] [-SkipBootCheck] [-MaxTimeSeconds 1200] [-RemoteName]`; `FTP_UPLOAD_RESULT=` |
 | `fetch-device-log.ps1` | `-ProjectPath -RemoteFile /x.log [-OutDir] [-Delete]`; `DEVICE_LOG_RESULT=` |
 | `setup.ps1`, `build-runtime.ps1` | Install / rebuild the DeSmuME runtime (`README.md`, `references/desmume-agent.md`) |
 

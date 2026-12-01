@@ -12,6 +12,8 @@ param(
     [string[]]$BootScenario,
     # Runs the ROM checks (sha, stale, variant) and stops before touching the network.
     [switch]$DryRun,
+    # Permite subir una ROM de mas de 30 MB (el juego completo); sin el, se rechaza para no mandarlo en lugar de la mini ROM.
+    [switch]$FullRom,
     [string]$HostName,
     [int]$Port,
     [string]$RemoteDirectory,
@@ -44,6 +46,16 @@ $localSize = $romItem.Length
 $romAge = [int]((Get-Date) - $romItem.LastWriteTime).TotalMinutes
 $base = "$(Get-DsFtpBase $ftp)$($ftp.remoteDirectory)"
 $remote = "$base/$($ftp.remoteName)"
+
+# Guarda de tamano: el juego completo (>30 MB) solo se sube con -FullRom.
+if ($localSize -gt 30MB -and -not $FullRom) {
+    $mb = [math]::Round($localSize / 1MB, 1)
+    Stop-Ds "Esta ROM es el juego completo ($mb MB). Si querias probar algo concreto usa la mini ROM; para subir el juego completo anade -FullRom"
+}
+
+# Conexion previa (tambien en -DryRun), antes de la prueba de arranque larga: TCP con timeout de 10 s, sin reintentos.
+try { Assert-DsFtpReachable -Settings $ftp -TimeoutMs 10000 }
+catch { Stop-Ds "La DS no responde por FTP (no conecta a $($ftp.host):$($ftp.port) en 10 s): abre ftpd.nds en la consola y vuelve a intentarlo. FTP_UNREACHABLE" }
 
 # A stale ROM or one from another checkout is the usual reason the user sees
 # "the DS doesn't have my changes"; refuse before touching the network.
@@ -129,7 +141,6 @@ if ($DryRun) {
     exit 0
 }
 
-try { Assert-DsFtpReachable -Settings $ftp } catch { Stop-Ds $_.Exception.Message }
 $curl = Get-Command curl.exe -ErrorAction Stop
 Write-Host "Subiendo $rom ($localSize bytes, compilada hace $romAge min) a $remote"
 
@@ -144,7 +155,7 @@ $head = if ($uploadExit -eq 0) { & $curl.Source --connect-timeout 8 --max-time 2
 $headExit = $LASTEXITCODE
 $ErrorActionPreference = 'Stop'
 
-if ($uploadExit -ne 0) { Stop-Ds "FTP fallo (curl exit $uploadExit) subiendo a $remote. Si es un timeout (28), la DS probablemente cerro ftpd.nds: pide al usuario que lo abra." }
+if ($uploadExit -ne 0) { Stop-Ds "FTP fallo (curl exit $uploadExit) subiendo a $remote. Conecto pero la transferencia fue lenta o se corto (timeout 28 = lenta/cortada, no es que no conecte): comprueba la red o que ftpd.nds siga abierto en la DS." }
 $remoteSize = if (($head -join "`n") -match '(?im)^Content-Length:\s*(\d+)') { [long]$Matches[1] } else { -1 }
 if ($headExit -ne 0 -or $remoteSize -ne $localSize) {
     Stop-Ds "La subida no pudo verificarse: tamano remoto $remoteSize frente a local $localSize en $remote."

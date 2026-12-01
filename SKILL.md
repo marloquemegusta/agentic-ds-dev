@@ -36,7 +36,7 @@ offline run). Setup details: `README.md`.
 | `run-scenarios.ps1` | `-ProjectPath [-Filter 'wild*'] [-Tag] [-RomPath] [-OutputPath] [-StatesDir] ...`; one process, `DSM_SUITE_RESULT=`, `DS_SUITE_NONPASS=` |
 | `look.py` | `python look.py <out_dir> [--screen top\|bottom\|both] [--crop x,y,w,h] [--scale N] [--sheet] [--match GLOB] [--gif] [--fps 15] [--out DIR]`; PNG/crop x scale (NEAREST)/contact sheet/GIF + PASS/FAIL summary; `-Look` on `run-scenario(s).ps1` runs it with `--sheet` |
 | `validate-gdb.ps1` | `-RomPath [-ProjectPath] [-ElfPath] [-Breakpoint main] [-Port] [-Frames] [-TimeoutSeconds]` |
-| `upload-rom.ps1` | `-ProjectPath [-RomPath] (-ConfirmUpload \| -DryRun) [-BootScenario] [-SkipBootCheck] [-MaxTimeSeconds 1200] [-RemoteName]`; `FTP_UPLOAD_RESULT=` |
+| `upload-rom.ps1` | `-ProjectPath [-RomPath] (-ConfirmUpload \| -DryRun) [-BootScenario] [-SkipBootCheck] [-MaxTimeSeconds 1200] [-RemoteName] [-FullRom]`; `FTP_UPLOAD_RESULT=` |
 | `fetch-device-log.ps1` | `-ProjectPath -RemoteFile /x.log [-OutDir] [-Delete]`; `DEVICE_LOG_RESULT=` |
 | `setup.ps1`, `build-runtime.ps1` | Install / rebuild the DeSmuME runtime (`README.md`, `references/desmume-agent.md`) |
 
@@ -164,6 +164,7 @@ about audio, timing or hardware. Hardware-only crashes: the `ds_crash` log on th
 - Only after explicit user confirmation, valid for that one upload. Run
   `upload-rom.ps1 ... -DryRun` first (checks sha, staleness, variant), then
   `-ConfirmUpload` (with `powershell -NonInteractive -ExecutionPolicy Bypass -File scripts/upload-rom.ps1 -ProjectPath <worktree> -ConfirmUpload`). Upload the ROM built from the worktree you worked in.
+- Before the boot check (also in `-DryRun`) it opens a TCP connection to the FTP host (10 s, no retry): if the DS does not answer it exits 1 with "La DS no responde por FTP" (`FTP_UNREACHABLE`). A ROM over 30 MB is refused as the full game unless `-FullRom` is passed (mini ROMs are the default for testing).
 - It refuses `ROM_UNKNOWN` (sha differs from the last build) and `ROM_STALE`.
   `FTP_UNREACHABLE` means the DS is not running its FTP server: ask the user to
   open it; do not retry blindly. Settings come from `config/ftp.json`, the

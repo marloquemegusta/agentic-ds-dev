@@ -141,6 +141,8 @@ if ($DryRun) {
     exit 0
 }
 
+# Segunda comprobacion: la prueba de arranque puede tardar minutos y ftpd.nds cerrarse entretanto.
+try { Assert-DsFtpReachable -Settings $ftp } catch { Stop-Ds "La DS dejo de responder durante la prueba de arranque: abre ftpd.nds y vuelve a intentarlo. FTP_UNREACHABLE" }
 $curl = Get-Command curl.exe -ErrorAction Stop
 Write-Host "Subiendo $rom ($localSize bytes, compilada hace $romAge min) a $remote"
 

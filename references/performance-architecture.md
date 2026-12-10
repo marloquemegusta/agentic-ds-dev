@@ -131,6 +131,8 @@ for avoidance, range queries and hit tests.
 Measure stages separately with `cpuStartTiming`/`cpuGetTiming` or the
 `templates/dsagent/ds_perf` kit; label units; keep headroom for audio,
 interrupts and transfer variance. Count frames over budget and frames that spanned
-more than one VBlank, not just averages. Use DeSmuME only for A/B comparison of
-the same scenario; validate the exact ROM on the DS before claiming 60 FPS, and
+more than one VBlank, not just averages. DeSmuME's ticks approximate an original
+DS at 67 MHz (about +-15 % per kind of load; calibrated with `bench/timing`, see its
+README) and say nothing about a DSi in DSi mode (133 MHz). Prefer DeSmuME for A/B
+comparison of the same scenario; validate the exact ROM on the DS before claiming 60 FPS, and
 mark the result unverified if hardware was unavailable.

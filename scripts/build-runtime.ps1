@@ -4,7 +4,7 @@ Reconstruye runtime/bin/libdesmume.so desde un checkout limpio de upstream DeSmu
 Flujo (todo en el sistema de archivos nativo de WSL, mucho mas rapido que /mnt/c):
   1. clona https://github.com/TASEmulators/desmume en ~/.cache/ds-agent-desmume/src (si falta)
      y lo deja en el commit fijado por runtime/SOURCE-VERSION (git reset --hard + clean);
-  2. aplica runtime/patches/*.patch en orden y copia gdb_agent.cpp / gdb_thread.cpp;
+  2. aplica runtime/patches/*.patch (lista fija) en orden y copia gdb_agent.cpp / gdb_thread.cpp;
   3. meson + ninja (frontend interface, sin GTK/CLI/wifi, con gdb-stub);
   4. copia libdesmume.so a runtime/bin y actualiza su linea en runtime/SHA256SUMS.
 
@@ -41,7 +41,7 @@ cd "`$SRC"
 git cat-file -e $commit^{commit} 2>/dev/null || git fetch -q origin
 git reset -q --hard $commit
 git clean -qfdx
-for p in desmume-agent desmume-keypad-contract desmume-agent-2; do
+for p in desmume-agent desmume-keypad-contract desmume-agent-2 desmume-timing-ds; do
   git apply "$patchesWsl/`$p.patch"
   echo "patch aplicado: `$p"
 done

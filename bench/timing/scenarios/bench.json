@@ -1,0 +1,67 @@
+{
+  "name": "bench",
+  "comment": "Runs the timing bench and reads g_bench.",
+  "state": {
+    "symbol": "g_bench",
+    "fields": {
+      "done": 0,
+      "dsi": 4,
+      "clk": 8,
+      "reps": 12,
+      "t0": 16,
+      "t1": 20,
+      "t2": 24,
+      "t3": 28,
+      "t4": 32,
+      "t5": 36,
+      "t6": 40,
+      "t7": 44,
+      "t8": 48,
+      "t9": 52,
+      "t10": 56,
+      "t11": 60,
+      "t12": 64,
+      "t13": 68,
+      "t14": 72,
+      "t15": 76,
+      "t16": 80,
+      "t17": 84,
+      "t18": 88,
+      "t19": 92,
+      "t20": 96,
+      "t21": 100,
+      "t22": 104,
+      "t23": 108,
+      "casc_k": 112,
+      "casc_t1": 116,
+      "casc_ok": 120
+    }
+  },
+  "steps": [
+    {
+      "wait_until": {
+        "field": "done",
+        "equals": 1,
+        "timeout_frames": 1200
+      }
+    },
+    {
+      "frames": 2,
+      "state_capture": "end"
+    }
+  ],
+  "assertions": {
+    "state_changes": [
+      {
+        "at": "end",
+        "field": "done",
+        "equals": 1
+      },
+      {
+        "at": "end",
+        "field": "casc_ok",
+        "equals": 1
+      }
+    ]
+  }
+}

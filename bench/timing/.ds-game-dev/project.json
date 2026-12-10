@@ -1,0 +1,15 @@
+{
+    "title": "DS timing bench",
+    "rom": "timing-bench.nds",
+    "outputRom": "game-blocksds.nds",
+    "buildTemplate": "skill-default",
+    "blocksdsImage": "skylyrac/blocksds:slim-latest",
+    "copy": [
+        { "source": "source", "destination": "arm9/source" },
+        { "source": "include", "destination": "arm9/include" }
+    ],
+    "hostTests": [],
+    "scenarioDirectory": "scenarios",
+    "romUploadName": "dungeonds.nds",
+    "bootCheck": { "scenario": "scenarios/bench.json" }
+}

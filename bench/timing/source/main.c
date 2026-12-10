@@ -49,6 +49,9 @@ volatile struct {
     int32_t clk;      /* REG_SCFG_CLK in DSi mode, else -1 */
     int32_t reps;
     int32_t ticks[NT];
+    int32_t casc_k;   /* overflows of TIMER0 (65536 ticks each) during the cascade test, from TIMER2/3 */
+    int32_t casc_t1;  /* TIMER1 (cascaded on TIMER0, reload 0xFFFC) at the end */
+    int32_t casc_ok;  /* 1 if casc_t1 == 0xFFFC + casc_k % 4 */
 } g_bench;
 
 static uint32_t s_ram[32768] __attribute__((aligned(32)));      /* 128 KB in main RAM */
@@ -157,6 +160,30 @@ __attribute__((target("thumb"), noinline)) static uint32_t k_struct(Ent *e, int 
     return s;
 }
 
+/* Cascaded-timer check: TIMER1 counts TIMER0 overflows and wraps to its reload (period 4).
+ * Three CpuFastSet fills (each a single long BIOS call) span several TIMER0 overflows. */
+static void cascade_test(void) {
+    static uint32_t zero;
+    int ime = REG_IME;
+    REG_IME = 0;
+    TIMER0_CR = 0;
+    TIMER1_CR = 0;
+    TIMER0_DATA = 0;
+    TIMER1_DATA = 0xFFFC;
+    TIMER1_CR = TIMER_ENABLE | TIMER_CASCADE;
+    t_start();
+    TIMER0_CR = TIMER_ENABLE | TIMER_DIV_1;
+    for (int i = 0; i < 3; i++) swiFastCopy(&zero, (void *)VRAM32, COPY_MODE_FILL | (256 * 192 * 2 / 4));
+    uint32_t dt = t_read();
+    uint32_t t1 = TIMER1_DATA;
+    TIMER0_CR = 0;
+    TIMER1_CR = 0;
+    REG_IME = ime;
+    g_bench.casc_k = (int32_t)(dt >> 16);
+    g_bench.casc_t1 = (int32_t)t1;
+    g_bench.casc_ok = (t1 == 0xFFFCu + ((dt >> 16) & 3u)) ? 1 : 0;
+}
+
 static uint32_t run_test(int t) {
     uint32_t r = 0, t0;
     volatile uint16_t *v16 = VRAM16;
@@ -218,6 +245,7 @@ int main(void) {
         g_bench.reps = rep + 1;
     }
     for (int t = 0; t < NT; t++) g_bench.ticks[t] = (int32_t)best[t];
+    cascade_test();
     g_bench.dsi = isDSiMode() ? 1 : 0;
     g_bench.clk = isDSiMode() ? (int32_t)REG_SCFG_CLK : -1;
     g_bench.done = 1;
@@ -225,6 +253,7 @@ int main(void) {
     consoleClear();
     printf("dsi=%ld scfg_clk=%lx\n", (long)g_bench.dsi, (unsigned long)g_bench.clk);
     printf("ticks @33.514MHz (min of %d)\n", REPS);
+    printf("cascade k=%ld t1=%lx ok=%ld\n", (long)g_bench.casc_k, (unsigned long)g_bench.casc_t1, (long)g_bench.casc_ok);
     for (int t = 0; t < NT; t++) printf("%-14s%9lu\n", k_names[t], (unsigned long)best[t]);
 
     if (fatInitDefault()) {

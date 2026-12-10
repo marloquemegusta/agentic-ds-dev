@@ -31,7 +31,10 @@
       "t20": 96,
       "t21": 100,
       "t22": 104,
-      "t23": 108
+      "t23": 108,
+      "casc_k": 112,
+      "casc_t1": 116,
+      "casc_ok": 120
     }
   },
   "steps": [
@@ -52,6 +55,11 @@
       {
         "at": "end",
         "field": "done",
+        "equals": 1
+      },
+      {
+        "at": "end",
+        "field": "casc_ok",
         "equals": 1
       }
     ]

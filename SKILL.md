@@ -22,8 +22,7 @@ offline run). Setup details: `README.md`.
   SD/FAT behaviour, DSi or real timing, "feel". Never report 60 FPS from
   emulator numbers. The ROM's own perf counters are comparable A/B only.
 - Timing precision: with the `desmume-timing-ds` patch the emulator's `cpuGetTiming()`
-  ticks approximate an original Nintendo DS at 67 MHz (about +-15 % per kind of load,
-  calibrated with `bench/timing`). They do not represent a DSi running in DSi mode
+  ticks approximate an original Nintendo DS at 67 MHz (+-15 % across the 24 ARM9 microbenchmarks of `bench/timing` against a DS in DS mode; not validated on whole scenes, instruction cache, 3D/GX or the ARM7). They do not represent a DSi running in DSi mode
   (133 MHz ARM9, much faster). The final verdict stays on the console in DS mode.
 - `PASS` proves only what the scenario asserted. A changed screen, pixel diff or
   hash is not a correctness claim.
@@ -147,7 +146,7 @@ screen at y >= 192, so subtract 192 from a capture y. `tap` holds until
 - `MODE_FB0/FB1` shows a raw VRAM bank and disables BGs, sprites and 3D on that engine.
 - Measure on the DS. A feature that looks fine but drops below 60 FPS on the
   console is not done. Emulator ticks approximate an original DS at 67 MHz
-  (about +-15 % per kind of load, `bench/timing/README.md`), not a DSi in DSi mode.
+  (+-15 % across the 24 ARM9 microbenchmarks of `bench/timing` against a DS in DS mode; not validated on whole scenes, instruction cache, 3D/GX or the ARM7; `bench/timing/README.md`), not a DSi in DSi mode.
 - **NitroFS & audio (`references/nitrofs-audio.md`):** keep static `ewram` under 4 MB by placing BGM streams (`mmStreamOpen` from `nitro:/`) and per-biome assets in `NITROFSDIR`, and Maxmod SFX banks in `AUDIODIRS` (`-lmm9 -lnds9`).
 
 ## Hardware loop (detail: `references/hardware-workflow.md`)

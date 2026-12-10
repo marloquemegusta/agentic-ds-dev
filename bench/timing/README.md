@@ -19,7 +19,12 @@ scripts\run-scenario.ps1 -ProjectPath bench\timing -ScenarioPath bench\timing\sc
 
 The `end` state capture in `<dir>\events.jsonl` has `t0`..`t23` (ticks, same order as the
 table below). Run this after every `build-runtime.ps1`; all rows must stay within +-15 % of
-the DS column (+-10 % for `blit16_*`).
+the DS column (+-10 % for `blit16_*`). The same capture has `casc_ok` (1 = cascaded timers
+credited every overflow of a long BIOS call; the correct value is deduced, not measured on the DS).
+
+Scope of the calibration: +-15 % across these 24 ARM9 microbenchmarks against a DS in DS mode;
+not validated on whole scenes, instruction cache, 3D/GX or the ARM7. The final judgement is the
+console in DS mode.
 
 ## Run on the console
 

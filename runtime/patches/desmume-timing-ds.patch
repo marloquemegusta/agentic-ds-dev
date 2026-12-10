@@ -1,5 +1,5 @@
 diff --git a/desmume/src/MMU.cpp b/desmume/src/MMU.cpp
-index 1bc5b08e..6a6838f2 100644
+index 1bc5b08e..e8cd13e2 100644
 --- a/desmume/src/MMU.cpp
 +++ b/desmume/src/MMU.cpp
 @@ -163,7 +163,8 @@ void mmu_log_debug_ARM7(u32 adr, const char *fmt, ...)
@@ -8,15 +8,15 @@ index 1bc5b08e..6a6838f2 100644
  MMU_struct_new MMU_new;
 -MMU_struct_timing MMU_timing;
 +MMU_struct_timing MMU_timing;
-+DST_State DST_state = { true, false };
++DST_State DST_state = { false, false, false };
  
  u8 * MMU_struct::MMU_MEM[2][256] = {
  	//arm9
 diff --git a/desmume/src/MMU_timing.h b/desmume/src/MMU_timing.h
-index 2877ab89..658351ee 100644
+index 2877ab89..b54c937e 100644
 --- a/desmume/src/MMU_timing.h
 +++ b/desmume/src/MMU_timing.h
-@@ -62,6 +62,45 @@
+@@ -62,6 +62,56 @@
  //
  ////////////////////////////////////////////////////////////////
  
@@ -28,12 +28,18 @@ index 2877ab89..658351ee 100644
 +// (skill repo) match a retail Nintendo DS (not a DSi in DSi mode). Applies to ARM9 data
 +// accesses only; ARM9 code fetches and ARM7 keep the stock DeSmuME model.
 +// X(name, value, "what it sets / which bench test fixes it")
++//
++// Writes to main RAM: WR32_SEQ / WR16_SEQ (13 / 11) are higher than WR32_NONSEQ (5), which is
++// not a literal bus property: on the DS the write buffer absorbs isolated stores (struct_rmw,
++// first word of an STM) but a back-to-back store loop is bound by its drain rate (~13 cycles per
++// word, wr32_seq_64k). A physical model needs a time-based write buffer (current ARM9 cycle
++// inside the access functions, which DeSmuME keeps in a local of armInnerLoop), so the two
++// regimes are kept as separate constants instead. Reads use one line-fill cost (RD_MISS).
 +#define DST_LIST(X) \
-+	X(LDR_ALU_DISCOUNT, 2, "cycles removed from the ALU part of ARM9 loads; alu_* are untouched; rd32_hot_2k, dtcm_rw") \
-+	X(RD_MISS_SEQ, 36, "main RAM data read miss, sequential (line fill); rd32_seq_64k, rd16_seq_64k") \
-+	X(RD16_MISS_SEQ, 57, "main RAM 16-bit/8-bit data read miss, sequential; rd16_seq_64k, blit16_cold") \
++	X(LDR_ALU_DISCOUNT, 2, "cycles removed from the ALU part of ARM9 32-bit loads; alu_* are untouched; rd32_hot_2k, dtcm_rw") \
 +	X(DTCM_ALU_DISCOUNT, 1, "cycles removed from the ALU part of loads and stores to DTCM (min 1); dtcm_rw") \
-+	X(RD_MISS_NONSEQ, 37, "main RAM data read miss, non-sequential; rd32_stride") \
++	X(RD_MISS, 37, "main RAM data read miss: one cache-line fill cost for 8, 16 and 32-bit reads; rd32_seq_64k, rd32_stride") \
++	X(LDRH_ALU_DISCOUNT, 1, "cycles removed from the ALU part of 8/16-bit loads (less than LDR_ALU_DISCOUNT); rd16_seq_64k, blit16_*") \
 +	X(WR32_SEQ, 13, "main RAM 32-bit write, sequential; wr32_seq_64k") \
 +	X(WR32_NONSEQ, 5, "main RAM 32-bit write, non-sequential; memcpy_64k, struct_rmw") \
 +	X(WR32_BURST, 6, "main RAM 32-bit write, 2nd and later word of one STM; memcpy_64k") \
@@ -41,7 +47,7 @@ index 2877ab89..658351ee 100644
 +	X(WR16_NONSEQ, 11, "main RAM 16-bit/8-bit write, non-sequential; not measured on the DS, set equal to WR16_SEQ") \
 +	X(V_WR32_BURST, 4, "palette/VRAM/OAM 32-bit write, 2nd and later word of one STM; vstm_64k") \
 +	X(V_WR16_SEQ, 7, "palette/VRAM/OAM 16-bit/8-bit write, sequential; vwr16_seq_64k, blit16_*") \
-+	X(V_WR16_NONSEQ, 8, "palette/VRAM/OAM 16-bit/8-bit write, non-sequential; vwr16_rmw") \
++	X(V_WR16_NONSEQ, 7, "palette/VRAM/OAM 16-bit/8-bit write, non-sequential; vwr16_rmw") \
 +	X(V_WR32_SEQ, 9, "palette/VRAM/OAM 32-bit write, sequential; vwr32_seq_64k") \
 +	X(V_WR32_NONSEQ, 9, "palette/VRAM/OAM 32-bit write, non-sequential; not measured, set equal to V_WR32_SEQ") \
 +	X(V_RD16_SEQ, 9, "palette/VRAM/OAM 16-bit/8-bit read, sequential; vrd16_seq_64k") \
@@ -50,7 +56,12 @@ index 2877ab89..658351ee 100644
 +	X(V_RD32_NONSEQ, 11, "palette/VRAM/OAM 32-bit read, non-sequential; not measured, as V_RD32_SEQ") \
 +	X(DMA_VRAM_WR_DISCOUNT, 1, "cycles removed per VRAM write done by DMA; dma_ram2vram") \
 +	X(MUL_DISCOUNT, 4, "cycles removed from ARM9 MUL/MLA/xMULL/Thumb MUL (min 1); mul_itcm") \
-+	X(HLE_WORD, 12, "extra cycles per word of BIOS CpuSet/CpuFastSet (HLE); fill_vram_96k")
++	X(HLE_FASTSET_FILL, 12, "CpuFastSet fill, cycles per 32-bit word (dest VRAM); fill_vram_96k") \
++	X(HLE_FASTSET_COPY, 17, "CpuFastSet copy per word; not measured: fill + source line-fill share (RD_MISS/8 = 4.6)") \
++	X(HLE_SET32_FILL, 15, "CpuSet 32-bit fill per word; not measured: HLE_FASTSET_FILL + 3 of loop in the BIOS (it is not unrolled)") \
++	X(HLE_SET32_COPY, 20, "CpuSet 32-bit copy per word; not measured: HLE_SET32_FILL + 4.6 source share") \
++	X(HLE_SET16_FILL, 12, "CpuSet 16-bit fill per halfword; not measured: write cost scaled by V_WR16_SEQ/V_WR32_SEQ (7/9) + 3 of loop") \
++	X(HLE_SET16_COPY, 14, "CpuSet 16-bit copy per halfword; not measured: HLE_SET16_FILL + 2.3 source share")
 +
 +#define X(n,d,c) static const int DST_##n = d; // c
 +DST_LIST(X)
@@ -62,7 +73,7 @@ index 2877ab89..658351ee 100644
  FORCEINLINE bool USE_TIMING() { 
  #ifdef ENABLE_ADVANCED_TIMING
  	return CommonSettings.advanced_timing;
-@@ -88,7 +127,9 @@ public:
+@@ -88,7 +138,9 @@ public:
  	FORCEINLINE bool Cached(u32 addr)
  	{
  		u32 blockMasked = addr & BLOCKMASK;
@@ -73,7 +84,7 @@ index 2877ab89..658351ee 100644
  			return true;
  		else
  			return this->CachedInternal<DIR>(addr, blockMasked);
-@@ -133,13 +174,14 @@ private:
+@@ -133,13 +185,14 @@ private:
  	{
  		u32 blockIndex = blockMasked >> BLOCKSIZESHIFT;
  		CacheBlock& block = m_blocks[blockIndex];
@@ -89,7 +100,7 @@ index 2877ab89..658351ee 100644
  				return true;
  			}
  		if(DIR == MMU_AD_READ)
-@@ -147,7 +189,7 @@ private:
+@@ -147,7 +200,7 @@ private:
  			// TODO: support other allocation orders?
  			block.tag[block.nextWay++] = addr;
  			block.nextWay %= ASSOCIATIVITY;
@@ -98,32 +109,50 @@ index 2877ab89..658351ee 100644
  		}
  		return false;
  	}
-@@ -186,6 +228,11 @@ private:
+@@ -186,6 +239,18 @@ private:
  template<int PROCNUM, MMU_ACCESS_TYPE AT, int READSIZE, MMU_ACCESS_DIRECTION DIRECTION, bool TIMING>
  FORCEINLINE u32 _MMU_accesstime(u32 addr, bool sequential);
  
-+// NDS calibration: newInstr is set by the CPU loop before every instruction and cleared by the first
-+// ARM9 data access; burst is true for the 2nd+ access of the same instruction (STM/LDM words).
-+struct DST_State { bool newInstr; bool burst; };
++// NDS calibration: block is true only while an STM/LDM/PUSH/POP instruction runs (DST_BlockGuard,
++// created by those OP_* functions); first is cleared by its first ARM9 data access; burst is then
++// true for the 2nd and later word of that instruction. Outside those instructions (and with the
++// JIT, which calls the same OP_* helpers or computes no cycles) burst stays false.
++struct DST_State { bool block; bool first; bool burst; };
 +extern DST_State DST_state;
++struct DST_BlockGuard
++{
++	DST_BlockGuard() { DST_state.block = true; DST_state.first = true; }
++	~DST_BlockGuard() { DST_state.block = false; DST_state.burst = false; }
++};
 +
  
  template<int PROCNUM, MMU_ACCESS_TYPE AT>
  class FetchAccessUnit
-@@ -205,6 +252,12 @@ public:
+@@ -205,6 +270,12 @@ public:
  			return 1;
  		}
  
 +		if(AT == MMU_AT_DATA && PROCNUM == 0 && TIMING)
 +		{
-+			DST_state.burst = !DST_state.newInstr;
-+			DST_state.newInstr = false;
++			DST_state.burst = DST_state.block && !DST_state.first;
++			if(DST_state.block) DST_state.first = false;
 +		}
 +
  		u32 time = _MMU_accesstime<PROCNUM, AT, READSIZE, DIRECTION,TIMING>(address,
  #ifdef ACCOUNT_FOR_NON_SEQUENTIAL_ACCESS
  			(TIMING?
-@@ -305,6 +358,18 @@ FORCEINLINE u32 _MMU_accesstime(u32 addr, bool sequential)
+@@ -289,8 +360,8 @@ FORCEINLINE u32 _MMU_accesstime(u32 addr, bool sequential)
+ 		return MC; // ITCM
+ 
+ #ifdef ACCOUNT_FOR_DATA_TCM_SPEED
+-	if(TIMING && PROCNUM==ARMCPU_ARM9 && AT==MMU_AT_DATA && (addr&(~0x3FFF)) == MMU.DTCMRegion)
+-		return MC; // DTCM
++	if(TIMING && PROCNUM==ARMCPU_ARM9 && AT==MMU_AT_DATA && (addr&(~0x3FFF)) == MMU.DTCMRegion && (cp15.ctrl & (1<<16)))
++		return MC; // DTCM (enabled in CP15)
+ #endif
+ 
+ 	// for now, assume the cache is always enabled for all of main memory
+@@ -305,6 +376,18 @@ FORCEINLINE u32 _MMU_accesstime(u32 addr, bool sequential)
  		if(cached)
  			return MC;
  		u32 c;
@@ -131,7 +160,7 @@ index 2877ab89..658351ee 100644
 +		{
 +			// retail NDS costs (see DST_LIST)
 +			if(DIRECTION == MMU_AD_READ)
-+				c = sequential ? (READSIZE > 16 ? DST(RD_MISS_SEQ) : DST(RD16_MISS_SEQ)) : DST(RD_MISS_NONSEQ);
++				c = DST(RD_MISS);
 +			else if(READSIZE > 16)
 +				c = (sequential && DST_state.burst) ? DST(WR32_BURST) : sequential ? DST(WR32_SEQ) : DST(WR32_NONSEQ);
 +			else
@@ -142,7 +171,7 @@ index 2877ab89..658351ee 100644
  		if(sequential && AT==MMU_AT_DATA)
  			c = M16; // bonus for sequential data access
  		else if(DIRECTION == MMU_AD_READ)
-@@ -317,6 +382,7 @@ FORCEINLINE u32 _MMU_accesstime(u32 addr, bool sequential)
+@@ -317,6 +400,7 @@ FORCEINLINE u32 _MMU_accesstime(u32 addr, bool sequential)
  			// by reading 32 bytes...
  			c += 8 * M32*2;
  		}
@@ -150,7 +179,7 @@ index 2877ab89..658351ee 100644
  
  		if(CheckDebugEvent(DEBUG_EVENT_CACHE_MISS))
  		{
-@@ -344,6 +410,27 @@ FORCEINLINE u32 _MMU_accesstime(u32 addr, bool sequential)
+@@ -344,6 +428,27 @@ FORCEINLINE u32 _MMU_accesstime(u32 addr, bool sequential)
  
  	u32 c = MMU_WAIT[(addr >> 24)];
  
@@ -178,7 +207,7 @@ index 2877ab89..658351ee 100644
  #ifdef ACCOUNT_FOR_NON_SEQUENTIAL_ACCESS
  	if(TIMING && !sequential)
  	{
-@@ -394,6 +481,27 @@ FORCEINLINE u32 MMU_codeFetchCycles(u32 addr)
+@@ -394,6 +499,33 @@ FORCEINLINE u32 MMU_codeFetchCycles(u32 addr)
  		return MMU_timing.armCodeFetch<PROCNUM>().template Fetch<READSIZE,MMU_AD_READ,false>((addr)&(~((READSIZE>>3)-1)));
  }
  
@@ -194,37 +223,43 @@ index 2877ab89..658351ee 100644
 +	return c;
 +}
 +
-+// extra cycles of an HLE BIOS copy/fill of 'words' 32-bit words (see DST_HLE_WORD)
++// Cycles of an HLE BIOS CpuSet/CpuFastSet of 'units' units (see DST_HLE_*). The call is charged as
++// one long instruction: interrupts stay off for its whole duration, as on a real DS (SWIs run with
++// IRQs disabled), so it is deliberately not split.
 +template<int PROCNUM>
-+FORCEINLINE u32 DST_hleCopyCycles(u32 words)
++FORCEINLINE u32 DST_hleCycles(u32 units, bool fill, bool word32, bool fast)
 +{
-+	if(PROCNUM==ARMCPU_ARM9 && USE_TIMING())
-+		return words * (u32)DST(HLE_WORD);
-+	return 0;
++	if(PROCNUM!=ARMCPU_ARM9 || !USE_TIMING())
++		return 0;
++	u32 per;
++	if(fast) per = fill ? DST(HLE_FASTSET_FILL) : DST(HLE_FASTSET_COPY);
++	else if(word32) per = fill ? DST(HLE_SET32_FILL) : DST(HLE_SET32_COPY);
++	else per = fill ? DST(HLE_SET16_FILL) : DST(HLE_SET16_COPY);
++	return units * per;
 +}
 +
  // calculates the cycle contribution of ALU + MEM stages (= EXECUTE)
  // given ALU cycle time and the summation of multiple memory access cycle times.
  // this function might belong more in armcpu, but I don't think it matters.
-@@ -427,6 +535,13 @@ FORCEINLINE u32 MMU_aluMemAccessCycles(u32 aluCycles, u32 addr)
+@@ -427,6 +559,13 @@ FORCEINLINE u32 MMU_aluMemAccessCycles(u32 aluCycles, u32 addr)
  	if(USE_TIMING())
  		memCycles = MMU_memAccessCycles<PROCNUM,READSIZE,DIRECTION,true>(addr);
  	else memCycles = MMU_memAccessCycles<PROCNUM,READSIZE,DIRECTION,false>(addr);
 +	if(PROCNUM==ARMCPU_ARM9 && USE_TIMING())
 +	{
 +		u32 d = 0;
-+		if(DIRECTION==MMU_AD_READ) d += (u32)DST(LDR_ALU_DISCOUNT);
-+		if((addr & (~0x3FFF)) == MMU.DTCMRegion) d += (u32)DST(DTCM_ALU_DISCOUNT);
++		if(DIRECTION==MMU_AD_READ) d += (READSIZE > 16) ? (u32)DST(LDR_ALU_DISCOUNT) : (u32)DST(LDRH_ALU_DISCOUNT);
++		if((addr & (~0x3FFF)) == MMU.DTCMRegion && (cp15.ctrl & (1<<16))) d += (u32)DST(DTCM_ALU_DISCOUNT);
 +		aluCycles = (aluCycles > d) ? (aluCycles - d) : 1;
 +	}
  	return MMU_aluMemCycles<PROCNUM>(aluCycles, memCycles);
  }
  
 diff --git a/desmume/src/NDSSystem.cpp b/desmume/src/NDSSystem.cpp
-index c5c7b421..09ecb9a0 100755
+index c5c7b421..a8705542 100755
 --- a/desmume/src/NDSSystem.cpp
 +++ b/desmume/src/NDSSystem.cpp
-@@ -1048,6 +1048,7 @@ template<int procnum, int num> struct TSequenceItem_Timer : public TSequenceItem
+@@ -1048,17 +1048,34 @@ template<int procnum, int num> struct TSequenceItem_Timer : public TSequenceItem
  		IF_DEVELOPER(DEBUG_statistics.sequencerExecutionCounters[13+procnum*4+num]++);
  		u8* regs = procnum==0?MMU.ARM9_REG:MMU.ARM7_REG;
  		bool first = true;
@@ -232,7 +267,10 @@ index c5c7b421..09ecb9a0 100755
  		//we'll need to check chained timers..
  		for(int i=num;i<4;i++)
  		{
-@@ -1057,8 +1058,12 @@ template<int procnum, int num> struct TSequenceItem_Timer : public TSequenceItem
+ 			bool over = false;
++			u32 carryTicks = 0;
+ 			//maybe too many checks if this is here, but we need it here for now
+ 			if(!MMU.timerON[procnum][i]) return;
  
  			if(MMU.timerMODE[procnum][i] == 0xFFFF)
  			{
@@ -240,23 +278,43 @@ index c5c7b421..09ecb9a0 100755
 -				over = !MMU.timer[procnum][i];
 +				// NDS calibration: a long HLE BIOS call or DMA can span several overflows of the
 +				// timer below; credit all of them, not just one (cascaded timers measure CPU cost).
-+				u32 nv = (u32)MMU.timer[procnum][i] + 1 + pendingOverflows;
++				// N increments arrive at once; the counter runs t..0xFFFF, then wraps to timerReload
++				// (period 0x10000 - reload), and each wrap is one overflow for the next timer.
++				const u32 incs = 1 + pendingOverflows;
++				const u32 t = MMU.timer[procnum][i];
 +				pendingOverflows = 0;
-+				MMU.timer[procnum][i] = (u16)nv;
-+				over = nv > 0xFFFF;
++				if(t + incs <= 0xFFFF)
++					MMU.timer[procnum][i] = (u16)(t + incs);
++				else
++				{
++					const u32 rest = incs - (0x10000 - t);               // increments after the first wrap
++					const u32 period = 0x10000 - MMU.timerReload[procnum][i]; // 1..0x10000
++					pendingOverflows = rest / period;                      // further wraps = overflows - 1
++					carryTicks = rest % period;
++					over = true;
++				}
  			}
  			else
  			{
-@@ -1072,6 +1077,7 @@ template<int procnum, int num> struct TSequenceItem_Timer : public TSequenceItem
+@@ -1072,6 +1089,7 @@ template<int procnum, int num> struct TSequenceItem_Timer : public TSequenceItem
  					nds.timerCycle[procnum][i] += (remain << MMU.timerMODE[procnum][i]);
  					ctr++;
  				}
-+				pendingOverflows = ctr - 1;
++				pendingOverflows = (ctr > 0) ? (ctr - 1) : 0;
  #ifndef NDEBUG
  				if(ctr>1) {
  					printf("yikes!!!!! please report!\n");
+@@ -1081,7 +1099,7 @@ template<int procnum, int num> struct TSequenceItem_Timer : public TSequenceItem
+ 
+ 			if(over)
+ 			{
+-				MMU.timer[procnum][i] = MMU.timerReload[procnum][i];
++				MMU.timer[procnum][i] = (u16)(MMU.timerReload[procnum][i] + carryTicks);
+ 				if(T1ReadWord(regs, 0x102 + i*4) & 0x40) 
+ 				{
+ 					NDS_makeIrq(procnum, IRQ_BIT_TIMER_0 + i);
 diff --git a/desmume/src/arm_instructions.cpp b/desmume/src/arm_instructions.cpp
-index b1da7bd3..294db395 100644
+index b1da7bd3..95a92c1d 100644
 --- a/desmume/src/arm_instructions.cpp
 +++ b/desmume/src/arm_instructions.cpp
 @@ -2304,14 +2304,14 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_MVN_S_IMM_VAL(const u32 i)
@@ -316,20 +374,264 @@ index b1da7bd3..294db395 100644
  
  
  TEMPLATE static u32 DESMUME_FASTCALL  OP_SMULL(const u32 i)
-diff --git a/desmume/src/armcpu.cpp b/desmume/src/armcpu.cpp
-index 114b1933..6f352164 100644
---- a/desmume/src/armcpu.cpp
-+++ b/desmume/src/armcpu.cpp
-@@ -669,6 +669,7 @@ u32 armcpu_exec()
- 	//cFetch = armcpu_prefetch(&ARMPROC);
+@@ -4709,6 +4709,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_STRB_M_ROR_IMM_OFF_POSTIND(const u32 i)
  
- 	//printf("%d: %08X\n",PROCNUM,ARMPROC.instruct_adr);
-+	DST_state.newInstr = true; // NDS timing calibration: see MMU_struct_timing
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMIA(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c = 0;
+ 	u32 start = cpu->R[REG_POS(i,16)];
+ 	
+@@ -4771,6 +4772,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMIA(const u32 i)
  
- 	if(ARMPROC.CPSR.bits.T == 0)
- 	{
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMIB(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c = 0;
+ 	u32 start = cpu->R[REG_POS(i,16)];
+ 	
+@@ -4819,6 +4821,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMIB(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMDA(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c = 0;
+ 	u32 start = cpu->R[REG_POS(i,16)];
+ 	
+@@ -4866,6 +4869,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMDA(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMDB(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c = 0;
+ 	u32 start = cpu->R[REG_POS(i,16)];
+ 	
+@@ -4913,6 +4917,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMDB(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMIA_W(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c = 0;
+ 	u32 start = cpu->R[REG_POS(i,16)];
+ 	u32 bitList = (~((2 << REG_POS(i,16))-1)) & 0xFFFF;
+@@ -4967,6 +4972,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMIA_W(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMIB_W(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c = 0;
+ 	u32 start = cpu->R[REG_POS(i,16)];
+ 	u32 bitList = (~((2 << REG_POS(i,16))-1)) & 0xFFFF;
+@@ -5023,6 +5029,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMIB_W(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMDA_W(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c = 0;
+ 	u32 start = cpu->R[REG_POS(i,16)];
+ 	u32 bitList = (~((2 << REG_POS(i,16))-1)) & 0xFFFF;
+@@ -5078,6 +5085,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMDA_W(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMDB_W(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c = 0;
+ 	u32 start = cpu->R[REG_POS(i,16)];
+ 	u32 bitList = (~((2 << REG_POS(i,16))-1)) & 0xFFFF;
+@@ -5133,6 +5141,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMDB_W(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMIA2(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 oldmode = 0;
+ 
+ 	u32 c = 0;
+@@ -5193,6 +5202,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMIA2(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMIB2(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 oldmode = 0;
+ 	u32 c = 0;
+ 	
+@@ -5254,6 +5264,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMIB2(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMDA2(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 		
+ 	u32 oldmode = 0;
+ 	u32 c = 0;
+@@ -5321,6 +5332,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMDA2(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMDB2(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 oldmode = 0;
+ 	u32 c = 0;
+ 	u32 * registres;
+@@ -5385,6 +5397,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMDB2(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMIA2_W(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c = 0;
+ 		
+ 	u32 oldmode = 0;
+@@ -5441,6 +5454,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMIA2_W(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMIB2_W(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c = 0;
+ 
+ 	u32 oldmode = 0;
+@@ -5500,6 +5514,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMIB2_W(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMDA2_W(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c = 0;
+ 		
+ 	u32 oldmode = 0;
+@@ -5559,6 +5574,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMDA2_W(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMDB2_W(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c = 0;
+ 		
+ 	u32 oldmode = 0;
+@@ -5625,6 +5641,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_LDMDB2_W(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL OP_STMIA(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c = 0, b;
+ 	u32 start = cpu->R[REG_POS(i,16)];
+ 	
+@@ -5642,6 +5659,7 @@ TEMPLATE static u32 DESMUME_FASTCALL OP_STMIA(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMIB(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c = 0, b;
+ 	u32 start = cpu->R[REG_POS(i,16)];
+ 	
+@@ -5659,6 +5677,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMIB(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMDA(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c = 0, b;
+ 	u32 start = cpu->R[REG_POS(i,16)];
+ 	
+@@ -5676,6 +5695,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMDA(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMDB(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c = 0, b;
+ 	u32 start = cpu->R[REG_POS(i,16)];
+ 	
+@@ -5693,6 +5713,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMDB(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMIA_W(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c = 0, b;
+ 	u32 start = cpu->R[REG_POS(i,16)];
+ 	
+@@ -5712,6 +5733,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMIA_W(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMIB_W(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c = 0, b;
+ 	u32 start = cpu->R[REG_POS(i,16)];
+ 	
+@@ -5730,6 +5752,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMIB_W(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMDA_W(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c = 0, b;
+ 	u32 start = cpu->R[REG_POS(i,16)];
+ 	
+@@ -5749,6 +5772,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMDA_W(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMDB_W(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c = 0, b;
+ 	u32 start = cpu->R[REG_POS(i,16)];
+ 	
+@@ -5768,6 +5792,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMDB_W(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMIA2(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c, b;
+ 	u32 start;
+ 	u32 oldmode;
+@@ -5797,6 +5822,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMIA2(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMIB2(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c, b;
+ 	u32 start;
+ 	u32 oldmode;
+@@ -5826,6 +5852,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMIB2(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMDA2(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c, b;
+ 	u32 start;
+ 	u32 oldmode;
+@@ -5855,6 +5882,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMDA2(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMDB2(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c, b;
+ 	u32 start;
+ 	u32 oldmode;
+@@ -5882,6 +5910,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMDB2(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMIA2_W(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c, b;
+ 	u32 start;
+ 	u32 oldmode;
+@@ -5913,6 +5942,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMIA2_W(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMIB2_W(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c, b;
+ 	u32 start;
+ 	u32 oldmode;
+@@ -5940,6 +5970,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMIB2_W(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMDA2_W(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c, b;
+ 	u32 start;
+ 	u32 oldmode;
+@@ -5971,6 +6002,7 @@ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMDA2_W(const u32 i)
+ 
+ TEMPLATE static u32 DESMUME_FASTCALL  OP_STMDB2_W(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 c, b;	
+ 	u32 start;
+ 	u32 oldmode;
 diff --git a/desmume/src/bios.cpp b/desmume/src/bios.cpp
-index c64629c8..a8887e1b 100644
+index c64629c8..b4a9a4b3 100644
 --- a/desmume/src/bios.cpp
 +++ b/desmume/src/bios.cpp
 @@ -28,6 +28,7 @@
@@ -344,7 +646,7 @@ index c64629c8..a8887e1b 100644
       u32 src = cpu->R[0];
       u32 dst = cpu->R[1];
       u32 cnt = cpu->R[2];
-+     const u32 cnt0 = cnt & 0x1FFFFF;
++     const u32 cnt0 = cnt; // original count/mode word (cnt is consumed below)
  
  	 //INFO("swi copy from %08X to %08X, cnt=%08X\n", src, dst, cnt);
  
@@ -353,7 +655,7 @@ index c64629c8..a8887e1b 100644
                 break;
       }
 -     return 1;
-+     return 1 + DST_hleCopyCycles<PROCNUM>(cnt0);
++     return 1 + DST_hleCycles<PROCNUM>(cnt & 0x1FFFFF, BIT24(cnt0), BIT26(cnt0), false);
  }
  
  TEMPLATE static u32 fastCopy()
@@ -361,7 +663,7 @@ index c64629c8..a8887e1b 100644
       u32 src = cpu->R[0] & 0xFFFFFFFC;
       u32 dst = cpu->R[1] & 0xFFFFFFFC;
       u32 cnt = cpu->R[2];
-+     const u32 cnt0 = cnt & 0x1FFFFF;
++     const u32 cnt0 = cnt;
  
  	 //INFO("swi fastcopy from %08X to %08X, cnt=%08X\n", src, dst, cnt);
  
@@ -370,12 +672,12 @@ index c64629c8..a8887e1b 100644
                 break;
       }
 -     return 1;
-+     return 1 + DST_hleCopyCycles<PROCNUM>(cnt0);
++     return 1 + DST_hleCycles<PROCNUM>(cnt0 & 0x1FFFFF, BIT24(cnt0), true, true);
  }
  
  TEMPLATE static u32 LZ77UnCompVram()
 diff --git a/desmume/src/thumb_instructions.cpp b/desmume/src/thumb_instructions.cpp
-index 2d9a2362..2dc73d1c 100644
+index 2d9a2362..395f0077 100644
 --- a/desmume/src/thumb_instructions.cpp
 +++ b/desmume/src/thumb_instructions.cpp
 @@ -612,14 +612,14 @@ TEMPLATE static  u32 DESMUME_FASTCALL OP_MVN(const u32 i)
@@ -397,3 +699,51 @@ index 2d9a2362..2dc73d1c 100644
  
  TEMPLATE static  u32 DESMUME_FASTCALL OP_MUL_REG(const u32 i)
  {
+@@ -834,6 +834,7 @@ TEMPLATE static  u32 DESMUME_FASTCALL OP_ADJUST_M_SP(const u32 i)
+ 
+ TEMPLATE static  u32 DESMUME_FASTCALL OP_PUSH(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 adr = cpu->R[13] - 4;
+ 	u32 c = 0, j;
+ 	
+@@ -851,6 +852,7 @@ TEMPLATE static  u32 DESMUME_FASTCALL OP_PUSH(const u32 i)
+ 
+ TEMPLATE static  u32 DESMUME_FASTCALL OP_PUSH_LR(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 adr = cpu->R[13] - 4;
+ 	u32 c = 0, j;
+ 	
+@@ -872,6 +874,7 @@ TEMPLATE static  u32 DESMUME_FASTCALL OP_PUSH_LR(const u32 i)
+ 
+ TEMPLATE static  u32 DESMUME_FASTCALL OP_POP(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 adr = cpu->R[13];
+ 	u32 c = 0, j;
+ 
+@@ -896,6 +899,7 @@ TEMPLATE static  u32 DESMUME_FASTCALL OP_POP(const u32 i)
+ // MOV PC,(loaded_value)
+ TEMPLATE static  u32 DESMUME_FASTCALL OP_POP_PC(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 adr = cpu->R[13];
+ 	u32 c = 0, j;
+ 	u32 v = 0;
+@@ -926,6 +930,7 @@ TEMPLATE static  u32 DESMUME_FASTCALL OP_POP_PC(const u32 i)
+ 
+ TEMPLATE static  u32 DESMUME_FASTCALL OP_STMIA_THUMB(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 adr = cpu->R[REG_NUM(i, 8)];
+ 	u32 c = 0, j;
+ 	u32 erList = 1; //Empty Register List
+@@ -957,6 +962,7 @@ TEMPLATE static  u32 DESMUME_FASTCALL OP_STMIA_THUMB(const u32 i)
+ 
+ TEMPLATE static  u32 DESMUME_FASTCALL OP_LDMIA_THUMB(const u32 i)
+ {
++	DST_BlockGuard dstBlock; // NDS timing calibration: marks STM/LDM bursts
+ 	u32 regIndex = REG_NUM(i, 8);
+ 	u32 adr = cpu->R[regIndex];
+ 	u32 c = 0, j;

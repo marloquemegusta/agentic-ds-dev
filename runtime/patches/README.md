@@ -6,11 +6,13 @@ con la interfaz headless y el stub GDB ARM9/ARM7. Overlay actual: **agent-2**
 
 ## Contenido (se aplican en este orden sobre upstream limpio)
 
+
 | Fichero | Contenido |
 | :--- | :--- |
 | `desmume-agent.patch` | Interfaz headless: audio dummy, API exportada, `meson.build` con gdb-stub. |
 | `desmume-keypad-contract.patch` | Contrato de entrada: `KEYINPUT` activo-bajo sincronizado con el ABI de teclado y lecturas inline de ARM9 (`MMU.h`). |
 | `desmume-agent-2.patch` | Overlay agent-2: captura de debug no$gba, `desmume_agent_set_jit`, RTC fijo, `desmume_agent_version`. |
+| `desmume-timing-ds.patch` | Modelo de tiempos del ARM9 calibrado con `bench/timing` contra una DS original a 67 MHz (se aplica el ultimo). Constantes `DST_*` en `MMU_timing.h` (cada una dice que test la fija): escrituras a RAM (suelta/rafaga STM), VRAM/paleta/OAM, fallos de cache, MUL, DTCM, DMA y coste de CpuSet/CpuFastSet HLE. Corrige tambien el atajo de la cache (comparaba solo el indice de conjunto, no la linea) y los temporizadores en cascada tras una instruccion/DMA larga. `advanced_timing` no cambia. |
 | `gdb_agent.cpp`, `gdb_thread.cpp` | Ficheros nuevos, se copian a `desmume/src/frontend/interface/`. |
 
 Los parches deben conservar sus bytes exactos (algunos ficheros upstream, como `MMU.h`, usan CRLF):
@@ -38,3 +40,7 @@ Los parches deben conservar sus bytes exactos (algunos ficheros upstream, como `
 `~/.cache/ds-agent-desmume/src`, fija el commit de `runtime/SOURCE-VERSION`, aplica los parches,
 compila fuera de `/mnt/c` y copia el `.so` a `runtime/bin/`, actualizando `runtime/SHA256SUMS`).
 `scripts/setup.ps1` descarga el binario precompilado cuando no hace falta reconstruir.
+
+## Calibracion de tiempos (desmume-timing-ds)
+
+Objetivo: que los ticks de `cpuGetTiming()` se parezcan a una DS original a 67 MHz (+-15 % por tipo de carga, +-10 % en los blits), no a una DSi en modo DSi. Tabla de referencia y como medir: `bench/timing/README.md`. Tras reconstruir el runtime, ejecuta `bench/timing/scenarios/bench.json` y comprueba la tabla. Constantes sin medir en la DS (WR16 no secuencial, VRAM 32 bits no secuencial, lecturas VRAM de 32 bits) estan marcadas `not measured` en el parche.

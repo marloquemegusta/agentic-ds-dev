@@ -12,8 +12,10 @@ param(
     [string[]]$BootScenario,
     # Runs the ROM checks (sha, stale, variant) and stops before touching the network.
     [switch]$DryRun,
-    # Permite subir una ROM de mas de 30 MB (el juego completo); sin el, se rechaza para no mandarlo en lugar de la mini ROM.
+    # Permite subir una ROM de mas de 10 MB que no sea una ROM parcial de build-partial-rom.ps1 (el juego completo); sin el, se rechaza para no mandarlo en lugar de la mini ROM.
     [switch]$FullRom,
+    # Salta el chequeo previo de project.json "preUploadCheck"; solo si el usuario lo pide.
+    [switch]$SkipPreUploadCheck,
     [string]$HostName,
     [int]$Port,
     [string]$RemoteDirectory,
@@ -24,6 +26,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# Salida en UTF-8 (acentos de los mensajes y de uploadInstructions).
+try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false) } catch { }
 # Terse failure: one line, no PowerShell stack trace (every line costs the caller tokens).
 function Stop-Ds([string]$Message) { Write-Output $Message; exit 1 }
 if (-not $ConfirmUpload -and -not $DryRun) { throw 'La subida requiere -ConfirmUpload y confirmacion explicita del usuario.' }
@@ -47,15 +51,64 @@ $romAge = [int]((Get-Date) - $romItem.LastWriteTime).TotalMinutes
 $base = "$(Get-DsFtpBase $ftp)$($ftp.remoteDirectory)"
 $remote = "$base/$($ftp.remoteName)"
 
-# Guarda de tamano: el juego completo (>30 MB) solo se sube con -FullRom.
-if ($localSize -gt 30MB -and -not $FullRom) {
-    $mb = [math]::Round($localSize / 1MB, 1)
-    Stop-Ds "Esta ROM es el juego completo ($mb MB). Si querias probar algo concreto usa la mini ROM; para subir el juego completo anade -FullRom"
+# Guarda de tamano: una ROM de mas de 10 MB que no sea parcial (marca <rom>.partial.json con su sha, que deja build-partial-rom.ps1) es el juego completo y exige -FullRom.
+if ($localSize -gt 10MB -and -not $FullRom) {
+    $isPartial = $false
+    $markPath = "$rom.partial.json"
+    if (Test-Path -LiteralPath $markPath) {
+        try {
+            $mark = Get-Content -Raw -LiteralPath $markPath | ConvertFrom-Json
+            $isPartial = ("$($mark.romSha256)".ToLowerInvariant() -eq (Get-FileHash -LiteralPath $rom -Algorithm SHA256).Hash.ToLowerInvariant())
+        } catch { $isPartial = $false }
+    }
+    if (-not $isPartial) {
+        $mb = [math]::Round($localSize / 1MB, 1)
+        Stop-Ds "Esta ROM es el juego completo ($mb MB). Si querias probar algo concreto usa la mini ROM; para subir el juego completo anade -FullRom"
+    }
+}
+
+# Chequeo previo del proyecto (project.json "preUploadCheck": {command:[...], when:"fullRom"|"always"}), tambien en -DryRun.
+$puc = $config.preUploadCheck
+if ($puc -and -not $SkipPreUploadCheck -and @($puc.command).Count -gt 0 -and ("$($puc.when)" -eq 'always' -or ("$($puc.when)" -eq 'fullRom' -and $FullRom))) {
+    $pucCmd = @($puc.command | ForEach-Object { "$_" })
+    Push-Location -LiteralPath $projectFull
+    $ErrorActionPreference = 'Continue'
+    try { $pucOut = @(& $pucCmd[0] @($pucCmd | Select-Object -Skip 1) 2>&1 | ForEach-Object { "$_" }); $pucExit = $LASTEXITCODE }
+    catch { $pucOut = @("$_"); $pucExit = 127 }
+    $ErrorActionPreference = 'Stop'
+    Pop-Location
+    if ($pucExit -ne 0) {
+        $pucOut | Select-Object -Last 40 | ForEach-Object { Write-Output $_ }
+        Stop-Ds "PRE_UPLOAD_CHECK_FAILED exit=$pucExit comando=$($pucCmd -join ' ')"
+    }
+    Write-Output "PRE_UPLOAD_CHECK_OK comando=$($pucCmd -join ' ')"
+} elseif ($puc -and $SkipPreUploadCheck) {
+    Write-Warning 'PRE_UPLOAD_CHECK_SKIPPED: chequeo previo omitido por -SkipPreUploadCheck.'
 }
 
 # Conexion previa (tambien en -DryRun), antes de la prueba de arranque larga: TCP con timeout de 10 s, sin reintentos.
+# Sin -HostName, si falla se escanea la /24 de cada IPv4 local (<=10 s) por si la DS cambio de IP (DHCP).
+$hostTried = $ftp.host
 try { Assert-DsFtpReachable -Settings $ftp -TimeoutMs 10000 }
-catch { Stop-Ds "La DS no responde por FTP (no conecta a $($ftp.host):$($ftp.port) en 10 s): abre ftpd.nds en la consola y vuelve a intentarlo. FTP_UNREACHABLE" }
+catch {
+    $found = @()
+    $subnetText = ''
+    if (-not $PSBoundParameters.ContainsKey('HostName')) {
+        $subnetText = ' y la subred ' + ((Get-DsLocalSubnets | ForEach-Object { "$($_.prefix).0/24" }) -join ', ')
+        $found = @(Find-DsFtpHost -Port $ftp.port -TimeoutMs 8000)
+    }
+    if ($found.Count -eq 1) {
+        $ftp.host = $found[0]
+        Save-DsLearnedHost $found[0]
+        $base = "$(Get-DsFtpBase $ftp)$($ftp.remoteDirectory)"
+        $remote = "$base/$($ftp.remoteName)"
+        Write-Output "La DS esta ahora en $($found[0]) (guardado)"
+    } elseif ($found.Count -gt 1) {
+        Stop-Ds "Varios equipos responden en el puerto $($ftp.port) ($($found -join ', ')); no se sabe cual es la DS. Pasa -HostName. FTP_UNREACHABLE"
+    } else {
+        Stop-Ds "La DS no responde por FTP (no conecta a $($ftp.host):$($ftp.port) en 10 s): abre ftpd.nds en la consola y vuelve a intentarlo. probé $hostTried$subnetText. FTP_UNREACHABLE"
+    }
+}
 
 # A stale ROM or one from another checkout is the usual reason the user sees
 # "the DS doesn't have my changes"; refuse before touching the network.
@@ -173,4 +226,8 @@ $ErrorActionPreference = 'Stop'
 $state = if (-not $commit) { 'sin git' } elseif ($dirty -gt 0) { "$dirty-cambios-sin-commit" } else { 'limpio' }
 
 Write-Output "FTP_UPLOAD_RESULT=PASS remote=$remote size=$remoteSize age_min=$romAge variant=$variant buildTag=$buildTag branch=$branch commit=$commit tree=$state"
+if ($config.uploadInstructions) {
+    Write-Output 'CÓMO PROBARLA:'
+    Write-Output "$($config.uploadInstructions)"
+}
 exit 0

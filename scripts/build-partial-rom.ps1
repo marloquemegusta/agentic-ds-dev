@@ -175,4 +175,7 @@ if (Test-Path -LiteralPath $infoFile) {
     $bi | Add-Member -NotePropertyName bootScenarios -NotePropertyValue $rel -Force
     [IO.File]::WriteAllText($infoFile, ($bi | ConvertTo-Json -Depth 4), $utf8)
 }
+# Marca de ROM parcial junto a la ROM (con su sha): upload-rom.ps1 deja subir sin -FullRom una ROM parcial de mas de 10 MB.
+$romSha = (Get-FileHash -LiteralPath $rom -Algorithm SHA256).Hash.ToLowerInvariant()
+[IO.File]::WriteAllText("$rom.partial.json", ([ordered]@{ romSha256 = $romSha; contract = $resolved.Name } | ConvertTo-Json), $utf8)
 Write-Output "Subir: upload-rom.ps1 -ProjectPath $project -RomPath $rom -ConfirmUpload (sube como romUploadName)"

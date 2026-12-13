@@ -328,10 +328,10 @@ try {
         Remove-Item -LiteralPath $markerPath -Force -ErrorAction SilentlyContinue
         docker rm -f $ctrName *> $null
         docker volume rm -f $volName *> $null
-        docker volume create $volName *> $null
+        docker volume create --label "dsbuild.path=$project" $volName *> $null
         if ($LASTEXITCODE -ne 0) { throw "No se pudo crear el volumen $volName" }
         # /out is the Windows variant tree: only the products are written there.
-        $ctrId = (docker run -d --init --name $ctrName -v "${volName}:/source" -v "${buildRoot}:/out" -w /source $image sleep infinity 2>$null)
+        $ctrId = (docker run -d --init --name $ctrName --label "dsbuild.path=$project" -v "${volName}:/source" -v "${buildRoot}:/out" -w /source $image sleep infinity 2>$null)
         if ($LASTEXITCODE -ne 0) { throw "No se pudo arrancar el contenedor $ctrName" }
         $ctrId = "$ctrId".Trim()
     } elseif (-not $running) {

@@ -60,6 +60,8 @@ function Get-DsLocalSubnets {
     $list = @()
     foreach ($nic in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
         if ($nic.OperationalStatus -ne 'Up' -or $nic.NetworkInterfaceType -eq 'Loopback') { continue }
+        # Solo redes con puerta de enlace (la wifi o el cable de casa): fuera las virtuales de WSL, Docker o Hyper-V.
+        if (-not ($nic.GetIPProperties().GatewayAddresses | Where-Object { $_.Address.AddressFamily -eq 'InterNetwork' -and $_.Address.ToString() -ne '0.0.0.0' })) { continue }
         foreach ($ua in $nic.GetIPProperties().UnicastAddresses) {
             if ($ua.Address.AddressFamily -ne 'InterNetwork') { continue }
             $ip = $ua.Address.ToString()

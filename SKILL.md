@@ -39,7 +39,9 @@ offline run). Setup details: `README.md`.
 | `run-scenarios.ps1` | `-ProjectPath [-Filter 'wild*'] [-Tag] [-RomPath] [-OutputPath] [-StatesDir] ...`; one process, `DSM_SUITE_RESULT=`, `DS_SUITE_NONPASS=` |
 | `look.py` | `python look.py <out_dir> [--screen top\|bottom\|both] [--crop x,y,w,h] [--scale N] [--sheet] [--match GLOB] [--gif] [--fps 15] [--out DIR]`; PNG/crop x scale (NEAREST)/contact sheet/GIF + PASS/FAIL summary; `-Look` on `run-scenario(s).ps1` runs it with `--sheet` |
 | `validate-gdb.ps1` | `-RomPath [-ProjectPath] [-ElfPath] [-Breakpoint main] [-Port] [-Frames] [-TimeoutSeconds]` |
-| `upload-rom.ps1` | `-ProjectPath [-RomPath] (-ConfirmUpload \| -DryRun) [-BootScenario] [-SkipBootCheck] [-MaxTimeSeconds 1200] [-RemoteName] [-FullRom]`; `FTP_UPLOAD_RESULT=` |
+| `upload-rom.ps1` | `-ProjectPath [-RomPath] (-ConfirmUpload \| -DryRun) [-BootScenario] [-SkipBootCheck] [-SkipPreUploadCheck] [-MaxTimeSeconds 1200] [-RemoteName] [-FullRom]`; `FTP_UPLOAD_RESULT=` |
+| `wait-for.ps1` | `-TimeoutSeconds N` (obligatorio) con `-ProcessId` / `-Path` (existe) / `-LogPath -Pattern`; mira cada 2 s, exit 0 si se cumple, 1 si vence. Úsalo en vez de `sleep` en bucle |
+| `clean-build-cache.ps1` | `-ProjectPath <worktree>` borra su contenedor `dsb-*` y volumen `dsbuild-*`; `-Orphans` borra los de worktrees que ya no existen (etiqueta `dsbuild.path`; sin etiqueta, parados >7 días); `-DryRun` solo lista |
 | `fetch-device-log.ps1` | `-ProjectPath -RemoteFile /x.log [-OutDir] [-Delete]`; `DEVICE_LOG_RESULT=` |
 | `setup.ps1`, `build-runtime.ps1` | Install / rebuild the DeSmuME runtime (`README.md`, `references/desmume-agent.md`) |
 
@@ -61,6 +63,8 @@ The first WSL call can cost ~30 s (cold start); the scripts keep WSL warm after 
 | `hostTests` | Extra commands run by `run-host-tests.ps1` (cmd.exe, project root); `tests/c/test_*.c` are found automatically |
 | `scenarioDirectory` | Where `run-scenarios.ps1` looks (default `scenarios`) |
 | `bootCheck` | `{scenario}`: smoke scenario (path relative to project) that `upload-rom.ps1` runs on the exact ROM before any FTP; fail = `BOOT_CHECK_FAILED`, no upload. No field = `NO_BOOT_CHECK` warning |
+| `preUploadCheck` | `{command:[...], when:"fullRom"\|"always"}`: lo ejecuta `upload-rom.ps1` (cwd = proyecto, también en `-DryRun`) antes de transferir, tras sha/stale y con `--rom <ruta absoluta de la ROM>` añadido al final del comando; salida ≠ 0 = `PRE_UPLOAD_CHECK_FAILED`. Si recompila la ROM, se relee tamaño y buildinfo y se vuelve a comprobar el sha. `-SkipPreUploadCheck` solo si el usuario lo pide |
+| `uploadInstructions` | Texto que `upload-rom.ps1` imprime tal cual tras una subida correcta bajo `CÓMO PROBARLA:`; cópialo, no lo redactes |
 | `romUploadName` | Remote file name on the SD card; do not override it unless asked |
 | `icon` | Optional banner icon |
 
@@ -168,11 +172,11 @@ about audio, timing or hardware. Hardware-only crashes: the `ds_crash` log on th
 - Only after explicit user confirmation, valid for that one upload. Run
   `upload-rom.ps1 ... -DryRun` first (checks sha, staleness, variant), then
   `-ConfirmUpload` (with `powershell -NonInteractive -ExecutionPolicy Bypass -File scripts/upload-rom.ps1 -ProjectPath <worktree> -ConfirmUpload`). Upload the ROM built from the worktree you worked in.
-- Before the boot check (also in `-DryRun`) it opens a TCP connection to the FTP host (10 s, no retry): if the DS does not answer it exits 1 with "La DS no responde por FTP" (`FTP_UNREACHABLE`). A ROM over 30 MB is refused as the full game unless `-FullRom` is passed (mini ROMs are the default for testing).
+- Before the boot check (also in `-DryRun`) it opens a TCP connection to the FTP host (10 s, no retry): if the DS does not answer it exits 1 with "La DS no responde por FTP" (`FTP_UNREACHABLE`). A ROM over 10 MB is refused as the full game unless `-FullRom` is passed, except a partial ROM (`build-partial-rom.ps1` leaves `<rom>.partial.json` with its sha). Without `-HostName`, if the DS does not answer it scans port 5000 on the /24 of every local IPv4 (≤10 s); a single hit that greets with an FTP `220` banner is saved in the gitignored `config/ftp.local.json` (machine-wide, all projects) and the upload goes on (`La DS está ahora en <ip> (guardado)`).
 - It refuses `ROM_UNKNOWN` (sha differs from the last build) and `ROM_STALE`.
   `FTP_UNREACHABLE` means the DS is not running its FTP server: ask the user to
   open it; do not retry blindly. Settings come from `config/ftp.json`, the
-  project's `romUploadName`, an optional gitignored `.ds-game-dev/ftp.local.json`,
+  learned `config/ftp.local.json`, the project's `romUploadName`, an optional gitignored `.ds-game-dev/ftp.local.json`,
   then parameters.
 - Boot check: with `bootCheck` declared, upload (also `-DryRun`) runs that scenario on the ROM first; `-SkipBootCheck` only if the user asks. Default upload cap is 1200 s (`-MaxTimeSeconds`).
 - Mini/partial ROMs: `build-partial-rom.ps1` (and `build-project.ps1 -BootScenario`) store `bootScenarios` in that ROM's buildinfo; the boot check runs those instead of `bootCheck`. `upload-rom.ps1 -BootScenario <path>` overrides both. A non-default ROM with none of them is `BOOT_CHECK_FAILED` (mini ROM sin escenario de arranque).

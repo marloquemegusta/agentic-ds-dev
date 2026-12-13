@@ -23,3 +23,6 @@ runtime/build/
 *.zip
 .codex-journal/
 .worktrees/
+
+# IP de la DS aprendida por escaneo (estado de la maquina)
+config/ftp.local.json

@@ -24,12 +24,12 @@ while ($true) {
     elseif ($Path -and (Test-Path -LiteralPath $Path)) { $why = "existe $Path" }
     elseif ($LogPath -and $Pattern -and (Test-Path -LiteralPath $LogPath)) {
         try {
-            $fs = [IO.File]::Open($LogPath, 'Open', 'Read', 'ReadWrite')
+            $fs = [IO.File]::Open($LogPath, 'Open', 'Read', 'ReadWrite, Delete')
             try { $text = (New-Object IO.StreamReader($fs)).ReadToEnd() } finally { $fs.Dispose() }
             if ($text -match $Pattern) { $why = "patron '$Pattern' en $LogPath" }
         } catch { }
     }
     if ($why) { Write-Output ("WAIT_FOR=OK {0} ({1:N0} s)" -f $why, $sw.Elapsed.TotalSeconds); exit 0 }
     if ($sw.Elapsed.TotalSeconds -ge $TimeoutSeconds) { Write-Output "WAIT_FOR=TIMEOUT tras $TimeoutSeconds s"; exit 1 }
-    Start-Sleep -Seconds ([math]::Min(2, [math]::Max(0.1, $TimeoutSeconds - $sw.Elapsed.TotalSeconds)))
+    Start-Sleep -Milliseconds ([int][math]::Min(2000, [math]::Max(100, ($TimeoutSeconds - $sw.Elapsed.TotalSeconds) * 1000)))
 }

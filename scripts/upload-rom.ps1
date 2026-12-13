@@ -67,49 +67,6 @@ if ($localSize -gt 10MB -and -not $FullRom) {
     }
 }
 
-# Chequeo previo del proyecto (project.json "preUploadCheck": {command:[...], when:"fullRom"|"always"}), tambien en -DryRun.
-$puc = $config.preUploadCheck
-if ($puc -and -not $SkipPreUploadCheck -and @($puc.command).Count -gt 0 -and ("$($puc.when)" -eq 'always' -or ("$($puc.when)" -eq 'fullRom' -and $FullRom))) {
-    $pucCmd = @($puc.command | ForEach-Object { "$_" })
-    Push-Location -LiteralPath $projectFull
-    $ErrorActionPreference = 'Continue'
-    try { $pucOut = @(& $pucCmd[0] @($pucCmd | Select-Object -Skip 1) 2>&1 | ForEach-Object { "$_" }); $pucExit = $LASTEXITCODE }
-    catch { $pucOut = @("$_"); $pucExit = 127 }
-    $ErrorActionPreference = 'Stop'
-    Pop-Location
-    if ($pucExit -ne 0) {
-        $pucOut | Select-Object -Last 40 | ForEach-Object { Write-Output $_ }
-        Stop-Ds "PRE_UPLOAD_CHECK_FAILED exit=$pucExit comando=$($pucCmd -join ' ')"
-    }
-    Write-Output "PRE_UPLOAD_CHECK_OK comando=$($pucCmd -join ' ')"
-} elseif ($puc -and $SkipPreUploadCheck) {
-    Write-Warning 'PRE_UPLOAD_CHECK_SKIPPED: chequeo previo omitido por -SkipPreUploadCheck.'
-}
-
-# Conexion previa (tambien en -DryRun), antes de la prueba de arranque larga: TCP con timeout de 10 s, sin reintentos.
-# Sin -HostName, si falla se escanea la /24 de cada IPv4 local (<=10 s) por si la DS cambio de IP (DHCP).
-$hostTried = $ftp.host
-try { Assert-DsFtpReachable -Settings $ftp -TimeoutMs 10000 }
-catch {
-    $found = @()
-    $subnetText = ''
-    if (-not $PSBoundParameters.ContainsKey('HostName')) {
-        $subnetText = ' y la subred ' + ((Get-DsLocalSubnets | ForEach-Object { "$($_.prefix).0/24" }) -join ', ')
-        $found = @(Find-DsFtpHost -Port $ftp.port -TimeoutMs 8000)
-    }
-    if ($found.Count -eq 1) {
-        $ftp.host = $found[0]
-        Save-DsLearnedHost $found[0]
-        $base = "$(Get-DsFtpBase $ftp)$($ftp.remoteDirectory)"
-        $remote = "$base/$($ftp.remoteName)"
-        Write-Output "La DS esta ahora en $($found[0]) (guardado)"
-    } elseif ($found.Count -gt 1) {
-        Stop-Ds "Varios equipos responden en el puerto $($ftp.port) ($($found -join ', ')); no se sabe cual es la DS. Pasa -HostName. FTP_UNREACHABLE"
-    } else {
-        Stop-Ds "La DS no responde por FTP (no conecta a $($ftp.host):$($ftp.port) en 10 s): abre ftpd.nds en la consola y vuelve a intentarlo. probé $hostTried$subnetText. FTP_UNREACHABLE"
-    }
-}
-
 # A stale ROM or one from another checkout is the usual reason the user sees
 # "the DS doesn't have my changes"; refuse before touching the network.
 if (-not $rom.StartsWith("$projectFull\", [StringComparison]::OrdinalIgnoreCase)) {
@@ -149,6 +106,59 @@ if (Test-Path -LiteralPath $infoPath) {
 }
 if ($variant -ne 'default') {
     Write-Warning "ROM de variante '$variant' (perf/debug), no la de produccion: avisa al usuario de que es esa."
+}
+
+# Chequeo previo del proyecto, tras sha/stale (project.json "preUploadCheck": {command:[...], when:"fullRom"|"always"}), tambien en -DryRun.
+$puc = $config.preUploadCheck
+if ($puc -and -not $SkipPreUploadCheck -and @($puc.command).Count -gt 0 -and ("$($puc.when)" -eq 'always' -or ("$($puc.when)" -eq 'fullRom' -and $FullRom))) {
+    $pucCmd = @($puc.command | ForEach-Object { "$_" }) + @('--rom', $rom)
+    Push-Location -LiteralPath $projectFull
+    $ErrorActionPreference = 'Continue'
+    try { $pucOut = @(& $pucCmd[0] @($pucCmd | Select-Object -Skip 1) 2>&1 | ForEach-Object { "$_" }); $pucExit = $LASTEXITCODE }
+    catch { $pucOut = @("$_"); $pucExit = 127 }
+    $ErrorActionPreference = 'Stop'
+    Pop-Location
+    if ($pucExit -ne 0) {
+        $pucOut | Select-Object -Last 40 | ForEach-Object { Write-Output $_ }
+        Stop-Ds "PRE_UPLOAD_CHECK_FAILED exit=$pucExit comando=$($pucCmd -join ' ')"
+    }
+    Write-Output "PRE_UPLOAD_CHECK_OK comando=$($pucCmd -join ' ')"
+} elseif ($puc -and $SkipPreUploadCheck) {
+    Write-Warning 'PRE_UPLOAD_CHECK_SKIPPED: chequeo previo omitido por -SkipPreUploadCheck.'
+}
+
+# El chequeo pudo recompilar la ROM: releer tamano, edad y buildinfo, y volver a comprobar el sha.
+$romItem = Get-Item -LiteralPath $rom
+$localSize = $romItem.Length
+$romAge = [int]((Get-Date) - $romItem.LastWriteTime).TotalMinutes
+if ($info -and (Test-Path -LiteralPath $infoPath)) {
+    $info = Get-Content -Raw -LiteralPath $infoPath | ConvertFrom-Json
+    $sha2 = (Get-FileHash -LiteralPath $rom -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($sha2 -ne "$($info.romSha256)".ToLowerInvariant()) { Stop-Ds "ROM_UNKNOWN: $rom no coincide con la ROM registrada por build-project.ps1 tras el chequeo previo. Recompila antes de subir." }
+}
+
+# Conexion previa (tambien en -DryRun), antes de la prueba de arranque larga: TCP con timeout de 10 s, sin reintentos.
+# Sin -HostName, si falla se escanea la /24 de cada IPv4 local (<=10 s) por si la DS cambio de IP (DHCP).
+$hostTried = $ftp.host
+try { Assert-DsFtpReachable -Settings $ftp -TimeoutMs 10000 }
+catch {
+    $found = @()
+    $subnetText = ''
+    if (-not $PSBoundParameters.ContainsKey('HostName')) {
+        $subnetText = ' y la subred ' + ((Get-DsLocalSubnets | ForEach-Object { "$($_.prefix).0/24" }) -join ', ')
+        $found = @(Find-DsFtpHost -Port $ftp.port -TimeoutMs 8000)
+    }
+    if ($found.Count -eq 1) {
+        $ftp.host = $found[0]
+        Save-DsLearnedHost $found[0]
+        $base = "$(Get-DsFtpBase $ftp)$($ftp.remoteDirectory)"
+        $remote = "$base/$($ftp.remoteName)"
+        Write-Output "La DS esta ahora en $($found[0]) (guardado)"
+    } elseif ($found.Count -gt 1) {
+        Stop-Ds "Varios equipos responden en el puerto $($ftp.port) ($($found -join ', ')); no se sabe cual es la DS. Pasa -HostName. FTP_UNREACHABLE"
+    } else {
+        Stop-Ds "La DS no responde por FTP (no conecta a $($ftp.host):$($ftp.port) en 10 s): abre ftpd.nds en la consola y vuelve a intentarlo. probé $hostTried$subnetText. FTP_UNREACHABLE"
+    }
 }
 
 # Boot check: run the project's smoke scenario on this exact ROM before any FTP.

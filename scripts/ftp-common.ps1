@@ -89,7 +89,17 @@ function Find-DsFtpHost {
     }
     $deadline = [DateTime]::UtcNow.AddMilliseconds($TimeoutMs)
     while ([DateTime]::UtcNow -lt $deadline -and @($probes | Where-Object { -not $_.task.IsCompleted }).Count -gt 0) { Start-Sleep -Milliseconds 100 }
-    $found = @($probes | Where-Object { $_.task.IsCompleted -and -not $_.task.IsFaulted -and -not $_.task.IsCanceled -and $_.client.Connected } | ForEach-Object { $_.ip })
+    $open = @($probes | Where-Object { $_.task.IsCompleted -and -not $_.task.IsFaulted -and -not $_.task.IsCanceled -and $_.client.Connected })
+    # Un puerto abierto no basta (NAS, impresoras...): el servidor FTP saluda con "220 ...".
+    $found = @()
+    foreach ($pr in $open) {
+        try {
+            $stream = $pr.client.GetStream()
+            $buf = New-Object byte[] 64
+            $rd = $stream.ReadAsync($buf, 0, 64)
+            if ($rd.Wait(1500) -and $rd.Result -ge 3 -and [Text.Encoding]::ASCII.GetString($buf, 0, 3) -eq '220') { $found += $pr.ip }
+        } catch { }
+    }
     foreach ($pr in $probes) { try { $pr.client.Close() } catch {} }
     return $found
 }
@@ -103,6 +113,5 @@ function Save-DsLearnedHost {
         foreach ($prop in (Get-Content -Raw -LiteralPath $path | ConvertFrom-Json).PSObject.Properties) { $obj[$prop.Name] = $prop.Value }
     }
     $obj['host'] = $HostName
-    [IO.File]::WriteAllText($path, (($obj | ConvertTo-Json) + "`
-"), (New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText($path, (($obj | ConvertTo-Json) + "`n"), (New-Object Text.UTF8Encoding($false)))
 }

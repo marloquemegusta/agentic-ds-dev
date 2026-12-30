@@ -13,11 +13,17 @@ function ConvertTo-DsWslPath {
     $converted = $null
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
+    # wslpath answers in UTF-8; the console default would break accents in the path.
+    $encoding = [Console]::OutputEncoding
     try {
+        try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
         if (-not $exists) { throw 'skip wslpath' }
         $out = & wsl.exe wslpath -a ($resolved.Replace('\', '/')) 2>$null
         if ($LASTEXITCODE -eq 0 -and $out) { $converted = ("$out").Trim() }
-    } catch { } finally { $ErrorActionPreference = $previous }
+    } catch { } finally {
+        $ErrorActionPreference = $previous
+        try { [Console]::OutputEncoding = $encoding } catch { }
+    }
     if (-not $converted -or -not $converted.StartsWith('/')) {
         $converted = "/mnt/$($resolved.Substring(0,1).ToLowerInvariant())$($resolved.Substring(2).Replace('\','/'))"
     }

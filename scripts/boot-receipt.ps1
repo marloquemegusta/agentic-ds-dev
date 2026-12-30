@@ -39,7 +39,8 @@ foreach ($scenario in $list) {
     $path = Join-Path $root $scenario
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { Stop-Receipt "no existe el escenario $path." }
     $shas += Get-Sha $path
-    $log = @(& (Join-Path $PSScriptRoot 'run-scenario.ps1') -ScenarioPath $path -ProjectPath $root -RomPath $rom -OutputPath (Join-Path $out "$($shas.Count)") 2>&1 | ForEach-Object { "$_" })
+    # *>&1: el resultado sale por Write-Host.
+    $log = @(& (Join-Path $PSScriptRoot 'run-scenario.ps1') -ScenarioPath $path -ProjectPath $root -RomPath $rom -OutputPath (Join-Path $out "$($shas.Count)") *>&1 | ForEach-Object { "$_" })
     $exit = $LASTEXITCODE
     $states = @($log | Where-Object { $_ -match 'DSM_SCENARIO_RESULT=' })
     if ($exit -ne 0 -or $states.Count -ne 1 -or $states[0] -notmatch 'DSM_SCENARIO_RESULT=PASS\b') {

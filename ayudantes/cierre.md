@@ -6,19 +6,19 @@ Cierras una entrega ya aprobada, en uno de dos tramos. No tocas código, escenar
 
 Es lo que haces si el encargo no trae permiso de unión: te lanza la sesión que hizo la entrega. Trabajas en su copia y no la retiras.
 
-1. Mira `git status --short`: si hay algo que no es del encargo, para. Pasa las pruebas que `SKILL.md`, «Verification levels», pide antes de unir, y compila el juego completo con su prueba de encendido.
-2. Pon al día los documentos y escribe el walkthrough (`references/documentos.md`); `check-docs.ps1` tiene que salir bien.
-3. Borra los temporales de verificación y mira `git status --short`: si hay algo que ni es del encargo ni son los documentos, para, porque lo probado lo incluía. Si no, guárdalo todo por rutas; `git status --short` queda vacío.
+1. Mira `git status --short`: si hay algo que no es del encargo, para. Compila el juego completo, pasa las pruebas de la fila «before merge» de `SKILL.md`, «Verification levels», y la prueba de encendido: `boot-receipt.ps1` si `project.json` declara `bootReceipt`; si no, el escenario de `bootCheck`.
+2. Pon al día los documentos (la decisión que trae el encargo y no está en `DESIGN.md` se anota tal cual; si no la trae, lo dices en el informe) y escribe el walkthrough (`references/documentos.md`); `check-docs.ps1` tiene que salir bien.
+3. Borra los temporales de verificación (capturas y registros, no la ROM ni la carpeta de compilación) y mira `git status --short`: si hay algo que ni es del encargo ni son los documentos, para, porque lo probado lo incluía. Si no, guárdalo todo por rutas; `git status --short` queda vacío.
 
 ## Unir
 
 Solo con permiso de unión en el encargo: te lanza la sesión que une (`buzon/SKILL.md`, «Unión»). Trabajas desde la copia que tiene la rama de destino, con `git -C <ruta>`: Windows no deja borrar una carpeta en la que estás.
 
 1. Antes de empezar, comprueba que tu copia está en la rama de destino del encargo y la de la entrega en la suya (`git branch --show-current`), que `git status --short` sale vacío en las dos y que la rama trae su walkthrough. Si no, para.
-2. `git merge --no-ff --no-commit <rama>`. Solo se funden a mano los conflictos de registros (`STATUS.md`, `JUEGO-HOY.md`, `walkthroughs/README.md`, `assets/MANIFEST.md`), conservando lo de las dos partes. Con cualquier otro conflicto, `git merge --abort` y para.
-3. Con la unión sin guardar todavía, compila el juego completo, pasa la prueba de encendido y `check-docs.ps1`. Si algo falla, `git merge --abort` y para. Si todo sale bien, borra los temporales de estas pruebas y guarda la unión con un mensaje que nombre la rama.
+2. `git merge --no-ff --no-commit <rama>`. Solo se funden a mano los conflictos de registros (`STATUS.md`, `JUEGO-HOY.md`, `walkthroughs/README.md`, `assets/MANIFEST.md`), conservando lo de las dos partes, la recién unida arriba. Con cualquier otro conflicto, `git merge --abort` y para.
+3. Con la unión sin guardar todavía, compila el juego completo, pasa la misma prueba de encendido y `check-docs.ps1`. Si algo falla, `git merge --abort` y para. Si todo sale bien, borra los temporales de estas pruebas, guarda la unión con un mensaje que nombre la rama y repite compilación y encendido: así la ROM que queda y su recibo llevan la etiqueta de la unión. Las pruebas completas ya las pasó «Preparar»; se repiten antes de guardar solo si la rama de destino ha cambiado el código del juego desde que salió la entrega.
 4. Mira qué hay en la copia de la entrega que git no protege, porque `git worktree remove` lo borra sin avisar: `git -c core.quotePath=false -C <copia> ls-files --others --ignored --exclude-standard` lo lista archivo a archivo. Solo se pierde lo que se regenera (compilación, ROM, capturas de pruebas). Todo lo demás se copia a la misma ruta de la carpeta raíz del proyecto si allí falta; si existe y difiere por hash, o no sabes qué es, para sin retirar la copia.
-5. `buzon/comprueba.ps1 -Rama <rama> -Base <destino>` tiene que responder SI; si no, para sin retirar nada. Va antes de borrar la rama, porque la necesita.
+5. `buzon/comprueba.ps1 -Proyecto <raíz> -Rama <rama> -Base <destino>` tiene que responder SI; si no, para sin retirar nada. Va antes de borrar la rama, porque la necesita.
 6. `clean-build-cache.ps1 -ProjectPath <copia>`, `git worktree remove <copia>` y `git branch -d <rama>`. Si git se niega, para y dilo.
 
-Informe: tramo hecho, guardados y ramas, respuesta de `comprueba.ps1`, documentos tocados, recursos rescatados, si la copia se retiró y cualquier paso parado con su motivo.
+Informe: tramo hecho, guardados y ramas, respuesta de `comprueba.ps1`, documentos tocados, recursos rescatados (siguen sin guardar en git: dilo), si la copia se retiró y cualquier paso parado con su motivo.

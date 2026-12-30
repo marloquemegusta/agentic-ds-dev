@@ -1,5 +1,8 @@
 # Shared project helpers (dot-sourced by build-project, upload-rom, validate-gdb...).
 
+# Paths with accents reach the caller whole.
+try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false) } catch { }
+
 function Get-DsProjectConfig {
     param([Parameter(Mandatory)] [string]$Project)
     $path = Join-Path $Project '.ds-game-dev\project.json'

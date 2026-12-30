@@ -18,10 +18,11 @@ function Get-SkillRoot {
 # git escribe las rutas en UTF-8. Devuelve las lineas; el resultado queda en $LASTEXITCODE.
 function Invoke-BuzonGit([string]$En, [string[]]$Orden) {
     $ErrorActionPreference = 'Continue'
-    $antes = [Console]::OutputEncoding
+    $antes = $null
+    try { $antes = [Console]::OutputEncoding } catch {}
     try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false) } catch {}
     try { git -C $En -c core.quotepath=false @Orden 2>$null }
-    finally { try { [Console]::OutputEncoding = $antes } catch {} }
+    finally { if ($antes) { try { [Console]::OutputEncoding = $antes } catch {} } }
 }
 
 function Read-BuzonJson([string]$Archivo) {

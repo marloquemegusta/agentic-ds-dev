@@ -17,8 +17,10 @@ function ConvertTo-DsWslPath {
     $encoding = $null
     try {
         try { $encoding = [Console]::OutputEncoding } catch { }
-        try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
-        if (-not $exists) { throw 'skip wslpath' }
+        $utf8 = $false
+        try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false); $utf8 = $true } catch { }
+        # Without a console the answer cannot be read as UTF-8: accents go by rule.
+        if (-not $exists -or (-not $utf8 -and $resolved -match '[^\x00-\x7F]')) { throw 'skip wslpath' }
         $out = & wsl.exe wslpath -a ($resolved.Replace('\', '/')) 2>$null
         if ($LASTEXITCODE -eq 0 -and $out) { $converted = ("$out").Trim() }
     } catch { } finally {

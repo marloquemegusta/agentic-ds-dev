@@ -3,6 +3,15 @@
 # Paths with accents reach the caller whole.
 try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false) } catch { }
 
+# A relative ROM is the project's own; the current folder only counts if the project has none.
+function Resolve-DsRelativeRom([string]$Project, [string]$Rom) {
+    if (-not [IO.Path]::IsPathRooted($Rom)) {
+        $own = Join-Path $Project $Rom
+        if (Test-Path -LiteralPath $own -PathType Leaf) { return $own }
+    }
+    return $Rom
+}
+
 function Get-DsProjectConfig {
     param([Parameter(Mandatory)] [string]$Project)
     $path = Join-Path $Project '.ds-game-dev\project.json'
@@ -64,7 +73,7 @@ function Get-DsReceiptScenario($Config, [string]$Variant, [string]$Rom) {
         $contract = ("$($mark.contract)" -split '[\\/]')[-1] -replace '\.txt$', ''
         # Una ROM parcial vigente no lleva los archivos del juego completo: no le vale el escenario de 'default'.
         $current = "$($mark.romSha256)" -eq (Get-FileHash -LiteralPath $Rom -Algorithm SHA256).Hash
-        $names = if ($current) { @($contract) + @($Variant | Where-Object { $_ -ne 'default' }) } else { @($Variant, $contract) }
+        if ($current) { $names = @($contract) + @($Variant | Where-Object { $_ -ne 'default' }) }
     } catch { }
     foreach ($n in $names) {
         $p = @($Config.bootReceipt.scenarios.PSObject.Properties | Where-Object { $_.Name -eq $n })

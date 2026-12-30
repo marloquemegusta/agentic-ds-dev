@@ -1,6 +1,6 @@
 ---
 name: cierre
-description: Cierra una entrega aprobada de este juego de Nintendo DS: la prueba, pone al día los documentos y la guarda; o, si el encargo trae permiso de unión, une la rama ya preparada, comprueba el resultado y retira la copia de trabajo. Usar cuando la entrega está aprobada.
+description: Cierra una entrega aprobada de este juego de Nintendo DS: la prueba, pone al día los documentos y la guarda; o, si el encargo trae permiso de unión, une la rama ya preparada, comprueba el resultado y retira la copia de trabajo; o, con el sí del usuario a esa subida, manda la ROM a la DS. Usar cuando la entrega está aprobada o hay que subir una ROM.
 tools: Bash, PowerShell, Read, Edit, Write
 model: sonnet
 effort: medium

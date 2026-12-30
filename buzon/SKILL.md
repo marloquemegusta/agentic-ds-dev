@@ -58,7 +58,7 @@ Estados: `nueva` → `marcha` → `espera` (falta una respuesta) o `consola` (fa
 - **Hija:** toda obra. Una hija, una entrega visible. Otro tema es otra hija, aunque la primera siga abierta. Dos hijas no tocan los mismos archivos a la vez: la segunda espera como `nueva` y se dice en su `resumen`.
 - **Para después:** ideas sin decisión. Se apuntan y no se empieza nada.
 - El freno (`freno.ps1`) impide hacer obra aquí. Si salta, no se rodea: se abre una hija. Solo lo levanta el usuario escribiendo «hazlo tú aquí».
-- El freno solo deja pasar aquí los ayudantes `lector`, `relevo`, `cierre`, `Explore`, `web-fetch` y `claude-code-guide` (lo que hacen ellos ya no lo mira) y la carpeta `notas/` de la raíz del proyecto. `cierre` hace obra: solo se lanza con el sí del usuario a unir esa entrega; entonces es él quien une y retira la copia.
+- El freno solo deja pasar aquí los ayudantes `lector`, `relevo`, `cierre`, `Explore`, `web-fetch` y `claude-code-guide` (lo que hacen ellos ya no lo mira) y la carpeta `notas/` de la raíz del proyecto. `cierre` hace obra: solo se lanza con el sí del usuario a esa entrega. Con el sí a unir, él une y retira la copia; con el sí a subirla a la DS, él la sube (tramo «Subir»), desde la carpeta que tiene la ROM.
 
 ## Abrir una hija
 
@@ -75,7 +75,7 @@ Esquema: tú (Opus) coordinas, decides y verificas en persona. Implementan y rev
 Revisión: mínimo dos rondas. Tras la primera corriges y compruebas tú; la segunda va sobre lo ya corregido, con las pruebas a la vista. Si trae fallos reales, otra más, hasta que una no los traiga. Sin veredicto no hay ronda.
 Decisiones del usuario: <citas literales>.
 Criterios de aceptación: <pasos observables>.
-Guardado: commit por rutas de cada tanda en tu rama; súbela solo si el AGENTS.md del proyecto lo permite. No unas a <rama principal> ni subas nada a la DS.
+Guardado: commit por rutas de cada tanda en tu rama; súbela solo si el AGENTS.md del proyecto lo permite. No unas a <rama principal> ni subas nada a la DS sin el sí del usuario a eso mismo.
 Enseñar: solo imágenes de la ROM real; si es una maqueta, la palabra MAQUETA va en la imagen.
 Temporales: en tu scratchpad; nada generado que pase de 500 MB sin borrarlo al acabar.
 Al terminar: ficha al día (estado, resumen, enlaces), temporales borrados y un mensaje a la madre con rama, commit, qué encontró cada ronda de revisión, qué cambió y qué falta.
@@ -91,7 +91,7 @@ Si tu contexto se resume dos veces, escribe en la ficha hechos, pendientes y sig
 
 ## Disco
 
-Nadie deja basura: quien genera, borra. `disco.ps1` informa (`-Todos` mira todos los proyectos); `-Limpia` borra solo lo que se regenera; `-Copia <ruta>` dice qué hay en una copia que git no protege, y se mira siempre antes de retirarla. Lo marcado MIRAR se decide mirando el contenido, nunca por tamaño: puede haber originales. Para borrar algo de otra sesión, primero se mira y, si no está guardado, se pregunta al usuario en términos de producto. **El buzón nunca retira copias por su mano.** Las retira quien une (la hija o el ayudante `cierre`); si no la hay, o la ficha es `descartada` y el usuario ha dicho sí a perder lo no guardado, una hija corta de limpieza. Siempre después de `disco.ps1 -Copia <ruta>`, porque `git worktree remove` borra sin avisar lo que git ignora; se usa la herramienta del proyecto o `git worktree remove` sin forzar. Con la unión comprobada y la copia retirada, la ficha pasa a `hecha` si cumple sus tres condiciones; si toca al juego y falta probarla en la DS, a `consola`. Avisa si quedan menos de 100 GB libres.
+Nadie deja basura: quien genera, borra. `disco.ps1` informa (`-Todos` mira todos los proyectos); `-Limpia` borra solo lo que se regenera; `-Copia <ruta>` dice qué hay en una copia que git no protege, y se mira siempre antes de retirarla. Lo marcado MIRAR se decide mirando el contenido, nunca por tamaño: puede haber originales. Para borrar algo de otra sesión, primero se mira y, si no está guardado, se pregunta al usuario en términos de producto. **El buzón nunca retira copias por su mano.** Las retira quien une (la hija o el ayudante `cierre`); si no la hay, o la ficha es `descartada` y el usuario ha dicho sí a perder lo no guardado, una hija corta de limpieza. Siempre después de mirarla con `disco.ps1 -Copia <ruta>` (`cierre` lo hace con su propio listado), porque `git worktree remove` borra sin avisar lo que git ignora; se usa la herramienta del proyecto o `git worktree remove` sin forzar. Con la unión comprobada y la copia retirada, la ficha pasa a `hecha` si cumple sus tres condiciones; si toca al juego y falta probarla en la DS, a `consola`. Avisa si quedan menos de 100 GB libres.
 
 ## Repaso diario
 

@@ -15,7 +15,7 @@ function Get-Sha([string]$Path) { return (Get-FileHash -LiteralPath $Path -Algor
 $root = (Resolve-Path -LiteralPath $ProjectPath).Path.TrimEnd('\')
 $config = Get-DsProjectConfig $root
 if (-not $RomPath) { $RomPath = Get-DsRomPath $config $root }
-if (-not [IO.Path]::IsPathRooted($RomPath) -and -not (Test-Path -LiteralPath $RomPath)) { $RomPath = Join-Path $root $RomPath }
+$RomPath = Resolve-DsRelativeRom $root $RomPath
 if (-not (Test-Path -LiteralPath $RomPath -PathType Leaf)) { Stop-Receipt "no existe la ROM $RomPath." }
 $rom = (Resolve-Path -LiteralPath $RomPath).Path
 $receipt = "$rom.encendido.json"

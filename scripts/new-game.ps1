@@ -171,7 +171,7 @@ function Protect-LocalFiles {
     }
     # git si sigue los enlaces a carpeta: guardaria contenido de fuera del proyecto.
     # Van antes de listar nada para que tampoco los recorra.
-    Get-ProjectFiles '^(\.git|\.worktrees|\.ds-game-dev/build)/' | Out-Null
+    Get-ProjectFiles | Out-Null
     foreach ($name in $script:links) {
         if ((Test-HasCommits) -and ($tracked | Where-Object { $_.StartsWith("$name/") })) { continue }
         Write-Output "DS_LINK $name (enlace a otra carpeta; no se guarda)"

@@ -113,7 +113,7 @@ function Save-DsLearnedHost {
     $path = Join-Path $PSScriptRoot '..\config\ftp.local.json'
     $obj = [ordered]@{}
     if (Test-Path -LiteralPath $path) {
-        foreach ($prop in (Get-Content -Raw -LiteralPath $path | ConvertFrom-Json).PSObject.Properties) { $obj[$prop.Name] = $prop.Value }
+        try { foreach ($prop in (Get-Content -Raw -Encoding UTF8 -LiteralPath $path | ConvertFrom-Json).PSObject.Properties) { $obj[$prop.Name] = $prop.Value } } catch { }
     }
     $obj['host'] = $HostName
     [IO.File]::WriteAllText($path, (($obj | ConvertTo-Json) + "`n"), (New-Object Text.UTF8Encoding($false)))

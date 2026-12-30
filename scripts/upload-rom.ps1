@@ -44,7 +44,7 @@ $config = Get-DsProjectConfig $projectFull
 if (-not $RomPath) { $RomPath = Get-DsRomPath $config $projectFull }
 if (-not $RomPath) { throw 'Falta -RomPath (o "rom" en .ds-game-dev/project.json).' }
 
-$rom = (Resolve-Path -LiteralPath $RomPath).Path
+$rom = (Resolve-Path -LiteralPath (Resolve-DsRelativeRom $projectFull $RomPath)).Path
 $romItem = Get-Item -LiteralPath $rom
 $localSize = $romItem.Length
 $romAge = [int]((Get-Date) - $romItem.LastWriteTime).TotalMinutes
@@ -57,7 +57,7 @@ if ($localSize -gt 10MB -and -not $FullRom) {
     $markPath = "$rom.partial.json"
     if (Test-Path -LiteralPath $markPath) {
         try {
-            $mark = Get-Content -Raw -LiteralPath $markPath | ConvertFrom-Json
+            $mark = Get-Content -Raw -Encoding UTF8 -LiteralPath $markPath | ConvertFrom-Json
             $isPartial = ("$($mark.romSha256)".ToLowerInvariant() -eq (Get-FileHash -LiteralPath $rom -Algorithm SHA256).Hash.ToLowerInvariant())
         } catch { $isPartial = $false }
     }
@@ -136,7 +136,7 @@ function Assert-DsBootReceipt {
     # La prueba tiene que ser la vigente: mismo escenario declarado y mismo contenido.
     $declared = Get-DsReceiptScenario $config $variant $rom
     if ($declared) {
-        $file = Join-Path $projectFull $declared
+        $file = if ([IO.Path]::IsPathRooted($declared)) { $declared } else { Join-Path $projectFull $declared }
         $now = if (Test-Path -LiteralPath $file -PathType Leaf) { (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash } else { '' }
         if ("$($r.escenario)" -ne $declared -or -not $now -or "$($r.escenarioSha256)" -ne $now) {
             Stop-Ds "BOOT_RECEIPT_OUTDATED: la prueba de encendido ($declared) cambio despues de este recibo. No se sube: repitela.`n$how"

@@ -17,7 +17,7 @@ $punta = git -C $Repo rev-parse "refs/heads/$Rama"
 if ($n -eq '0' -and @(git -C $Repo rev-list --first-parent -n 3000 "refs/heads/$Base") -contains $punta) { Write-Output "AVISO $Rama no tiene trabajo propio sobre $Base`: o la base salio de ella (bien) o su trabajo nunca se guardo (mal). Miralo"; exit 1 }
 if ([int]$n) { $mal += "$n commit(s) sin unir en $Base" }
 $ruta = $null; $cur = $null; $poda = $false
-foreach ($l in git -C $Repo worktree list --porcelain) { if ($l -like 'worktree *') { $cur = $l.Substring(9) } elseif ($l -eq "branch refs/heads/$Rama") { $ruta = $cur } }
+foreach ($l in Invoke-BuzonGit $Repo @('worktree', 'list', '--porcelain')) { if ($l -like 'worktree *') { $cur = $l.Substring(9) } elseif ($l -eq "branch refs/heads/$Rama") { $ruta = $cur } }
 if ($ruta -and -not (Test-Path -LiteralPath $ruta)) { $poda = $true; $ruta = $null }
 if ($ruta) {
     $s = @(git -C $ruta status --porcelain).Count; if ($LASTEXITCODE) { $mal += 'no se pudo leer su copia' } elseif ($s) { $mal += "$s archivo(s) sin guardar" }

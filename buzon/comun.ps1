@@ -20,8 +20,13 @@ function Invoke-BuzonGit([string]$En, [string[]]$Orden) {
     $ErrorActionPreference = 'Continue'
     $antes = $null
     try { $antes = [Console]::OutputEncoding } catch {}
-    try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false) } catch {}
-    try { git -C $En -c core.quotepath=false @Orden 2>$null }
+    # Sin consola (tarea programada) no deja cambiarla: PowerShell lee con la suya y se deshace aqui.
+    $utf8 = $false
+    try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false); $utf8 = $true } catch {}
+    try {
+        if ($utf8 -or -not $antes) { git -C $En -c core.quotepath=false @Orden 2>$null }
+        else { git -C $En -c core.quotepath=false @Orden 2>$null | ForEach-Object { [Text.Encoding]::UTF8.GetString($antes.GetBytes("$_")) } }
+    }
     finally { if ($antes) { try { [Console]::OutputEncoding = $antes } catch {} } }
 }
 

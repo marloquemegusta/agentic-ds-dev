@@ -58,7 +58,7 @@ Estados: `nueva` → `marcha` → `espera` (falta una respuesta) o `consola` (fa
 - **Hija:** toda obra. Una hija, una entrega visible. Otro tema es otra hija, aunque la primera siga abierta. Dos hijas no tocan los mismos archivos a la vez: la segunda espera como `nueva` y se dice en su `resumen`.
 - **Para después:** ideas sin decisión. Se apuntan y no se empieza nada.
 - El freno (`freno.ps1`) impide hacer obra aquí. Si salta, no se rodea: se abre una hija. Solo lo levanta el usuario escribiendo «hazlo tú aquí».
-- El freno solo deja pasar aquí los ayudantes `lector`, `relevo`, `cierre`, `Explore`, `web-fetch` y `claude-code-guide` (lo que hacen ellos ya no lo mira) y la carpeta `notas/` de la raíz del proyecto. `cierre` hace obra: solo se lanza con el sí del usuario a esa entrega. Con el sí a unir, él une y retira la copia; con el sí a subirla a la DS, él la sube (tramo «Subir»), desde la carpeta que tiene la ROM.
+- El freno solo deja pasar aquí los ayudantes `lector`, `relevo`, `cierre`, `Explore`, `web-fetch` y `claude-code-guide` (lo que hacen ellos ya no lo mira) y la carpeta `notas/` de la raíz del proyecto. `cierre` hace obra: solo se lanza con el sí del usuario a esa entrega. Con el sí a unir, él une y retira la copia; con el sí a subirla a la DS, él la sube (tramo «Subir»): el encargo dice la carpeta, la ROM y si es el juego completo.
 
 ## Abrir una hija
 
@@ -97,7 +97,7 @@ Nadie deja basura: quien genera, borra. `disco.ps1` informa (`-Todos` mira todos
 
 Lo lanza la tarea programada `buzon-repaso-diario`. No abre sesiones, no une y no pregunta por chat: deja los tableros en orden. Recorre `proyecto.ps1 -Lista`, un tablero por proyecto, y hace los pasos 1 a 5 en cada uno; `disco.ps1 -Todos -Limpia` se ejecuta una sola vez. Como mucho tres preguntas nuevas al día en total.
 
-1. Cruza fichas con sesiones (`list_sessions`) y ramas (`git worktree list`, `comprueba.ps1 -Proyecto <carpeta> -Rama <rama>` por cada ficha con rama sin borrar). Sesión u obra sin ficha: se crea. Ficha en `marcha` sin sesión viva ni cambios en 3 días: pasa a `espera` con «esto quedó a medias: ¿lo sigo, lo guardo para después o lo borro?».
+1. Cruza fichas con sesiones (`list_sessions`) y ramas (`git worktree list`, `comprueba.ps1 -Proyecto <carpeta> -Rama <rama> -Base <base>` por cada ficha con rama sin borrar). Sesión u obra sin ficha: se crea. Ficha en `marcha` sin sesión viva ni cambios en 3 días: pasa a `espera` con «esto quedó a medias: ¿lo sigo, lo guardo para después o lo borro?».
 2. Ordena el árbol: hija con entrega propia pasa a colgar del tema, no de otra hija; padre con todo hecho pasa a `hecha` si cumple; duplicadas se funden conservando las citas.
 3. `consola` desde hace más de 3 días: «¿llegaste a probar X?», con opciones Sí, va bien / Sí, y falla / Todavía no.
 4. Disco: lo MIRAR de más de 1 GB se investiga y, si hay que decidir, una ficha con pregunta.

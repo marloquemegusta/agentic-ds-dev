@@ -3,11 +3,11 @@
 # Paths with accents reach the caller whole.
 try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false) } catch { }
 
-# A relative ROM is the project's own; the current folder only counts if the project has none.
+# A relative ROM is the project's own; a path with folders may also start at the current one.
 function Resolve-DsRelativeRom([string]$Project, [string]$Rom) {
     if (-not [IO.Path]::IsPathRooted($Rom)) {
         $own = Join-Path $Project $Rom
-        if (Test-Path -LiteralPath $own -PathType Leaf) { return $own }
+        if ($Rom -notmatch '[\\/]' -or (Test-Path -LiteralPath $own -PathType Leaf)) { return $own }
     }
     return $Rom
 }

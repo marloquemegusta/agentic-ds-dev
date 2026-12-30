@@ -188,7 +188,8 @@ catch {
     $found = @()
     $subnetText = ''
     if (-not $PSBoundParameters.ContainsKey('HostName')) {
-        $subnetText = ' y la subred ' + ((Get-DsLocalSubnets | ForEach-Object { "$($_.prefix).0/24" }) -join ', ')
+        $subnets = @(Get-DsLocalSubnets | ForEach-Object { "$($_.prefix).0/24" })
+        if ($subnets.Count) { $subnetText = ' y la subred ' + ($subnets -join ', ') }
         $found = @(Find-DsFtpHost -Port $ftp.port -TimeoutMs 8000)
     }
     if ($found.Count -eq 1) {

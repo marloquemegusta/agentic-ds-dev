@@ -66,6 +66,7 @@ DeSmuME commit and updates `SHA256SUMS`). See `references/desmume-agent.md`.
 | `setup.ps1` | Install the runtime and the BlocksDS image |
 | `check-toolchain.ps1 [-ProjectPath]` | Verify Docker, image, WSL, runtime, gcc |
 | `new-game.ps1 -ProjectPath -Title [-Story]` / `-Adopt` / `-Commit` | Start a game or adopt an existing project: repository, documents, helpers, first commit |
+| `boot-receipt.ps1 -ProjectPath -RomPath` | Prove that a ROM boots and leave the receipt that the upload demands |
 | `check-docs.ps1 -ProjectPath` | Check the project documents: present, within their caps, no unfilled marks |
 | `scaffold-project.ps1 -ProjectPath [-Title]` | Create the layout, `project.json` and starter files |
 | `build-project.ps1 -ProjectPath [-Variant] [-Define] [-Clean]` | Build the ROM |

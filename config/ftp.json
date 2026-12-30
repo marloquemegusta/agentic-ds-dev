@@ -1,5 +1,5 @@
 {
-  "host": "192.168.1.138",
+  "host": "",
   "port": 5000,
   "remoteDirectory": "/roms/nds",
   "remoteName": "game.nds",

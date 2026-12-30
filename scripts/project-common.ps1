@@ -50,3 +50,19 @@ function Get-DsBuildInfoPath {
     $stem = [IO.Path]::GetFileNameWithoutExtension($RomPath)
     return (Join-Path $Project ".ds-game-dev\build\out\$stem.buildinfo.json")
 }
+
+# Escenario de la prueba de encendido declarado para una ROM en bootReceipt.scenarios: por variante o, sin buildinfo o
+# renombrada, por el contrato de su marca de ROM parcial (<rom>.partial.json). '' si no hay.
+function Get-DsReceiptScenario($Config, [string]$Variant, [string]$Rom) {
+    if (-not $Config.bootReceipt -or -not $Config.bootReceipt.scenarios) { return '' }
+    $names = @($Variant)
+    try {
+        $contract = "$((Get-Content -Raw -Encoding UTF8 -LiteralPath "$Rom.partial.json" -ErrorAction Stop | ConvertFrom-Json).contract)"
+        $names += ($contract -split '[\\/]')[-1] -replace '\.txt$', ''
+    } catch { }
+    foreach ($n in $names) {
+        $p = @($Config.bootReceipt.scenarios.PSObject.Properties | Where-Object { $_.Name -eq $n })
+        if ($p.Count) { return "$($p[0].Value)" }
+    }
+    return ''
+}

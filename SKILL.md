@@ -47,6 +47,7 @@ Every request enters through the project's inbox: skill `buzon` (folder `buzon/`
 | :--- | :--- |
 | `check-toolchain.ps1` | `[-ProjectPath]`; `DS_CHECK` lines, `DS_TOOLCHAIN=PASS\|INCOMPLETE` |
 | `new-game.ps1` | `-ProjectPath -Title [-Branch] [-Story]` new game; `-Adopt` existing project; `-Commit` first save. Repository, documents and helpers, never overwriting; `DS_NEW_GAME=READY\|COMMITTED\|NOTHING\|FAIL` |
+| `boot-receipt.ps1` | `-ProjectPath -RomPath`; runs the ROM's declared boot scenario and, only on PASS, writes `<rom>.encendido.json`, which `upload-rom.ps1` demands (`bootReceipt`); `DS_BOOT_RECEIPT=PASS\|FAIL` |
 | `check-docs.ps1` | `-ProjectPath`; missing documents, word caps, unfilled marks, broken links; `DS_DOCS=PASS\|FAIL pendientes=N` |
 | `scaffold-project.ps1` | `-ProjectPath [-Title]`; layout, `project.json`, starter ROM source, smoke scenario, C test |
 | `build-project.ps1` | `-ProjectPath [-Variant a[,b,c]] [-Define NAME=VAL] [-OutputRom] [-Clean] [-Contract] [-NitroTrace] [-BootScenario]`; `DS_BUILD=PASS ... warnings= new_warnings= seconds=` (varias variantes: `DS_BUILD_ALL=`) |
@@ -81,7 +82,7 @@ The first WSL call can cost ~30 s (cold start); the scripts keep WSL warm after 
 | `scenarioDirectory` | Where `run-scenarios.ps1` looks (default `scenarios`) |
 | `bootCheck` | `{scenario}`: smoke scenario (path relative to project) that `upload-rom.ps1` runs on the exact ROM before any FTP; fail = `BOOT_CHECK_FAILED`, no upload. No field = `NO_BOOT_CHECK` warning |
 | `preUploadCheck` | `{command:[...], when:"fullRom"\|"always"}`: lo ejecuta `upload-rom.ps1` (cwd = proyecto, también en `-DryRun`) antes de transferir, tras sha/stale y con `--rom <ruta absoluta de la ROM>` añadido al final del comando; salida ≠ 0 = `PRE_UPLOAD_CHECK_FAILED`. Si recompila la ROM, se relee tamaño y buildinfo y se vuelve a comprobar el sha. `-SkipPreUploadCheck` solo si el usuario lo pide |
-| `bootReceipt` | `{command, scenarios:{variante: escenario}}`: `upload-rom.ps1` exige el recibo `<rom>.encendido.json` (`resultado` PASS, `romSha256` de esa ROM y `escenario`/`escenarioSha256` vigentes si está declarado) con `-FullRom` o si la variante (o el `contract` de `<rom>.partial.json`) está en `scenarios`; se obtiene con `<command> "<rom>"` en la carpeta del proyecto. Ningún parámetro lo salta |
+| `bootReceipt` | `{command, scenarios:{variante: escenario}}`: `upload-rom.ps1` exige el recibo `<rom>.encendido.json` (`resultado` PASS, `romSha256` de esa ROM y `escenario`/`escenarioSha256` vigentes si está declarado) con `-FullRom` o si la variante (o el `contract` de `<rom>.partial.json`) está en `scenarios`; se obtiene con `<command> "<rom>"` en la carpeta del proyecto (`boot-receipt.ps1`, que `new-game.ps1` deja declarado, o una herramienta propia). Ningún parámetro lo salta |
 | `uploadInstructions` | Texto que `upload-rom.ps1` imprime tal cual tras una subida correcta bajo `CÓMO PROBARLA:`; cópialo, no lo redactes |
 | `romUploadName` | Remote file name on the SD card; do not override it unless asked |
 | `icon` | Optional banner icon |

@@ -91,6 +91,8 @@ class NewGameTest(unittest.TestCase):
         self.assertEqual(config["title"], TITLE)
         self.assertEqual(config["romUploadName"], "el-ano-del-nandu-si.nds")
         self.assertEqual(config["bootCheck"], {"scenario": "scenarios/smoke.json"})
+        self.assertEqual(config["bootReceipt"]["scenarios"], {"default": "scenarios/smoke.json"})
+        self.assertIn("boot-receipt.ps1", config["bootReceipt"]["command"])
         main = (game / "source" / "main.c").read_text(encoding="ascii")
         self.assertIn('#define GAME_TITLE "El Ano del \\"Nandu\\" si\\?"', main)
         agents = (game / "AGENTS.md").read_text(encoding="utf-8")

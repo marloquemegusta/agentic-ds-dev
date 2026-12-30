@@ -112,22 +112,7 @@ if ($variant -ne 'default') {
 # listadas en bootReceipt.scenarios (por buildinfo o por el "contract" de <rom>.partial.json). No hay parametro para saltarlo.
 function Test-DsReceiptRequired {
     if (-not $config.bootReceipt) { return $false }
-    return ($FullRom -or [bool](Get-DsReceiptScenario))
-}
-
-# Escenario declarado para esta ROM en bootReceipt.scenarios: por variante o, sin buildinfo o renombrada, por el
-# contrato de su marca de ROM parcial. '' si no hay. Marca ilegible: la trata la guarda de tamano.
-function Get-DsReceiptScenario {
-    $names = @("$variant")
-    try {
-        $contract = "$((Get-Content -Raw -Encoding UTF8 -LiteralPath "$rom.partial.json" -ErrorAction Stop | ConvertFrom-Json).contract)"
-        $names += ($contract -split '[\\/]')[-1] -replace '\.txt$', ''
-    } catch { }
-    foreach ($n in $names) {
-        $p = @($config.bootReceipt.scenarios.PSObject.Properties | Where-Object { $_.Name -eq $n })
-        if ($p.Count) { return "$($p[0].Value)" }
-    }
-    return ''
+    return ($FullRom -or [bool](Get-DsReceiptScenario $config $variant $rom))
 }
 
 $receipt = $null
@@ -149,7 +134,7 @@ function Assert-DsBootReceipt {
         Stop-Ds "BOOT_RECEIPT_MISMATCH: el recibo de encendido es de otra ROM (la ROM cambio despues de probarla). No se sube.`n$how"
     }
     # La prueba tiene que ser la vigente: mismo escenario declarado y mismo contenido.
-    $declared = Get-DsReceiptScenario
+    $declared = Get-DsReceiptScenario $config $variant $rom
     if ($declared) {
         $file = Join-Path $projectFull $declared
         $now = if (Test-Path -LiteralPath $file -PathType Leaf) { (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash } else { '' }
@@ -197,7 +182,7 @@ if (Test-DsReceiptRequired) { Assert-DsBootReceipt }
 
 # Conexion previa (tambien en -DryRun), antes de la prueba de arranque larga: TCP con timeout de 10 s, sin reintentos.
 # Sin -HostName, si falla se escanea la /24 de cada IPv4 local (<=10 s) por si la DS cambio de IP (DHCP).
-$hostTried = $ftp.host
+$hostTried = if ($ftp.host) { $ftp.host } else { 'ninguna IP guardada' }
 try { Assert-DsFtpReachable -Settings $ftp -TimeoutMs 10000 }
 catch {
     $found = @()
@@ -215,7 +200,7 @@ catch {
     } elseif ($found.Count -gt 1) {
         Stop-Ds "Varios equipos responden en el puerto $($ftp.port) ($($found -join ', ')); no se sabe cual es la DS. Pasa -HostName. FTP_UNREACHABLE"
     } else {
-        Stop-Ds "La DS no responde por FTP (no conecta a $($ftp.host):$($ftp.port) en 10 s): abre ftpd.nds en la consola y vuelve a intentarlo. probé $hostTried$subnetText. FTP_UNREACHABLE"
+        Stop-Ds "La DS no responde por FTP (puerto $($ftp.port)): abre ftpd.nds en la consola y vuelve a intentarlo. probé $hostTried$subnetText. FTP_UNREACHABLE"
     }
 }
 

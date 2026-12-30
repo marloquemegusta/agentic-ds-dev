@@ -33,7 +33,7 @@ elseif ($t -eq 'Edit' -or $t -eq 'Write' -or $t -eq 'NotebookEdit') {
 elseif ($t -eq 'Bash' -or $t -eq 'PowerShell') {
     $c = "$($i.command)"
     # Scripts de compilar, probar y subir de la skill DS, mas inbox.blocked del proyecto de cwd.
-    $nombres = @('build-project', 'build-partial-rom', 'build-docker', 'build-runtime', 'run-scenarios?', 'run-host-tests', 'upload-rom')
+    $nombres = @('build-project', 'build-partial-rom', 'build-docker', 'build-runtime', 'run-scenarios?', 'run-host-tests', 'boot-receipt', 'upload-rom')
     $d = "$($j.cwd)"
     while ($d) {
         $pj = [IO.Path]::Combine($d, '.ds-game-dev\project.json')

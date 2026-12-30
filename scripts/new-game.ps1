@@ -161,7 +161,7 @@ function Protect-LocalFiles {
     $lines = @()
     $tracked = @(Get-GitNames @('--cached'))
     $own = [ordered]@{
-        '.worktrees/' = '(^|/)\.worktrees/'; 'assets/inbox/' = '^assets/inbox/'
+        '*.nds.*.json' = '\.nds\.\w+\.json$'; '.worktrees/' = '(^|/)\.worktrees/'; 'assets/inbox/' = '^assets/inbox/'
         '.claude/settings.local.json' = '^\.claude/settings\.local\.json$'
         '.ds-game-dev/build/' = '^\.ds-game-dev/build/'; '.ds-game-dev/ftp.local.json' = '^\.ds-game-dev/ftp\.local\.json$'
         '__pycache__/' = '(^|/)__pycache__/'; 'include/build_tag.h' = '^include/build_tag\.h$'
@@ -421,6 +421,10 @@ if (-not $Adopt) {
             $config = Get-DsProjectConfig $root
             $config.romUploadName = "$(Get-Slug $Title).nds"
             $config | Add-Member -Force -NotePropertyName bootCheck -NotePropertyValue ([pscustomobject]@{ scenario = 'scenarios/smoke.json' })
+            # La orden se lanza desde la carpeta del juego; $HOME vale en PowerShell y en Bash.
+            $config | Add-Member -Force -NotePropertyName bootReceipt -NotePropertyValue ([pscustomobject]@{
+                    command = 'powershell -NonInteractive -ExecutionPolicy Bypass -File "$HOME/.claude/skills/ds-game-dev/scripts/boot-receipt.ps1" -ProjectPath . -RomPath'
+                    scenarios = [pscustomobject]@{ default = 'scenarios/smoke.json' } })
             if ($config.inbox -and $config.inbox.PSObject.Properties['mainBranch']) { $config.inbox.mainBranch = $currentBranch }
             Save-Json $configPath $config
         }

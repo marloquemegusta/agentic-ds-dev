@@ -38,4 +38,4 @@ Para uno que nació sin repositorio, reglas o documentos. **Ningún archivo prev
 4. Si el README ya cuenta el diseño, `DESIGN.md` resume cada decisión en una línea y enlaza allí el detalle. Lo que contradiga las reglas comunes se apunta en `STATUS.md`; no se arregla ahora.
 5. Si `project.json` es nuevo, revisar sus valores. Guardar con `-Commit`: guarda solo lo añadido.
 6. Comprobar que enciende **sin compilar en la carpeta del proyecto,** porque eso regenera archivos: `git worktree add --detach .worktrees/prueba`, compilar ahí, pasar un escenario suyo o el más sencillo posible y mirar la captura. Al acabar, `clean-build-cache.ps1` y `git worktree remove` de esa copia. Lo que falle se apunta en `STATUS.md` y se guarda por su ruta.
-7. Buzón y resumen, como en un juego nuevo. Si falta la prueba de encendido (`bootCheck`), es la primera ficha.
+7. Buzón y resumen, como en un juego nuevo. Si falta la prueba de encendido (`bootCheck` y `bootReceipt` en `project.json`), es la primera ficha.

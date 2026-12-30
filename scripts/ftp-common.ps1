@@ -1,4 +1,5 @@
 ﻿# Shared FTP settings for upload-rom.ps1 and fetch-device-log.ps1 (dot-sourced).
+# No default host: with none saved, upload-rom.ps1 scans the local network and remembers it.
 #
 # Precedence, lowest to highest:
 #   built-in defaults < skill config/ftp.json < skill config/ftp.local.json
@@ -12,7 +13,7 @@ function Get-DsFtpSettings {
         [hashtable]$Overrides = @{}
     )
     $settings = [ordered]@{
-        host = '192.168.1.138'; port = 5000; remoteDirectory = '/roms/nds'
+        host = ''; port = 5000; remoteDirectory = '/roms/nds'
         remoteName = 'game.nds'; user = 'anonymous'; password = ''
     }
     $sources = @(

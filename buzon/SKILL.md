@@ -29,7 +29,7 @@ En el tablero, las fichas están en la colección `fichas`; se usan `db_list` / 
 
 Cuando `proyecto.ps1` dice `SIN TABLERO` (también un proyecto ya empezado, la primera vez que usa el buzón). Se hace sin preguntar y se cuenta en una línea. Con las herramientas del servidor claude-artifacts.
 
-Si dice `SIN GIT`, antes del tablero hay que adoptar el proyecto (skill `ds-game-dev`, `references/arranque.md`, «Proyecto que ya existe»). Aquí el freno no deja: se abre una hija en esa misma carpeta, sin copia (`use_worktree: false`), con ese único encargo, que incluye el tablero. Hasta que termine no se reparte nada más.
+Si dice `SIN GIT`, antes del tablero hay que adoptar el proyecto (skill `ds-game-dev`, `references/arranque.md`, «Proyecto que ya existe»). Aquí el freno no deja: se abre una hija en esa misma carpeta, sin copia (`use_worktree: false`, sin `source_branch` ni la comprobación de copia propia del brief), con ese único encargo, que incluye el tablero. Hasta que termine no se reparte nada más.
 
 
 0. `list_artifacts` con query `Buzón — <juego>`, por si el usuario ya tiene uno. Si existe y su `read_declaration` tiene la base de datos declarada, se reutiliza: se salta al paso 6.

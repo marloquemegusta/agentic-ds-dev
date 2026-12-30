@@ -24,7 +24,7 @@ function Get-DsFtpSettings {
     )
     foreach ($source in $sources) {
         if (-not (Test-Path -LiteralPath $source.path)) { continue }
-        $json = Get-Content -Raw -LiteralPath $source.path | ConvertFrom-Json
+        $json = Get-Content -Raw -Encoding UTF8 -LiteralPath $source.path | ConvertFrom-Json
         foreach ($prop in $json.PSObject.Properties) {
             $key = $prop.Name
             if ($source.map) {
@@ -41,6 +41,8 @@ function Get-DsFtpSettings {
 
 function Assert-DsFtpReachable {
     param([Parameter(Mandatory)] $Settings, [int]$TimeoutMs = 3000)
+    # An empty name would resolve to this very PC.
+    if ([string]::IsNullOrWhiteSpace("$($Settings.host)")) { throw "FTP_UNREACHABLE host= port=$($Settings.port). No hay IP de la DS guardada: pasa -HostName o sube con upload-rom.ps1, que la busca en la red." }
     $client = New-Object System.Net.Sockets.TcpClient
     try {
         $pending = $client.BeginConnect($Settings.host, $Settings.port, $null, $null)

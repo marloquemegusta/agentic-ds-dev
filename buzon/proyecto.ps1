@@ -1,10 +1,10 @@
 # El proyecto DS y su tablero de buzon.
 #   proyecto.ps1 [-Proyecto <ruta>]        datos del proyecto (0 con tablero, 1 SIN TABLERO, 2 sin proyecto)
 #   proyecto.ps1 -Lista                    proyectos con tablero registrados en esta maquina
-#   proyecto.ps1 -Tablero <slug> -Url <https://...> [-Rama <rama>] [-Cambia] [-IniciaGit]
+#   proyecto.ps1 -Tablero <slug> -Url <https://...> [-Rama <rama>] [-Cambia]
 #                                          escribe inbox en project.json de la copia principal y lo commitea
 [CmdletBinding()]
-param([string]$Proyecto, [switch]$Lista, [string]$Tablero, [string]$Url, [string]$Rama, [switch]$Cambia, [switch]$IniciaGit)
+param([string]$Proyecto, [switch]$Lista, [string]$Tablero, [string]$Url, [string]$Rama, [switch]$Cambia)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\comun.ps1"
 try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false) } catch {}
@@ -101,43 +101,32 @@ try {
         if (-not (Test-Path -LiteralPath $archivo)) { Fin "NO  la copia principal no tiene $archivo" 1 }
         $inbox = (Read-BuzonJson $archivo).inbox
         if ($inbox.board -and $inbox.board -ne $Tablero -and -not $Cambia) { Fin "NO  ya hay tablero ($($inbox.board)). Para sustituirlo, repite con -Cambia" 1 }
-        if (-not $b.Git -and -not $IniciaGit) { Fin 'NO  el proyecto no tiene git. Repite con -IniciaGit (git init y primer commit de todo; respeta .gitignore)' 1 }
+        if (-not $b.Git) { Fin 'NO  el proyecto no tiene git: antes se adopta (skill ds-game-dev, references/arranque.md), que lo crea sin guardar claves ni restos' 1 }
 
-        $actual = ''
-        if ($b.Git) { $actual = "$(Invoke-BuzonGit $b.Repo @('symbolic-ref', '--short', '-q', 'HEAD'))" }
+        $actual = "$(Invoke-BuzonGit $b.Repo @('symbolic-ref', '--short', '-q', 'HEAD'))"
         if (-not $Rama) {
             $dicha = "$($inbox.mainBranch)"
-            if ($b.Git) {
-                if ($dicha) { $null = Invoke-BuzonGit $b.Repo @('show-ref', '--verify', '--quiet', "refs/heads/$dicha") }
-                $Rama = if ($dicha -and $LASTEXITCODE -eq 0) { $dicha } else { $actual }
-            }
-            else { $Rama = if ($dicha) { $dicha } else { 'main' } }
+            if ($dicha) { $null = Invoke-BuzonGit $b.Repo @('show-ref', '--verify', '--quiet', "refs/heads/$dicha") }
+            $Rama = if ($dicha -and $LASTEXITCODE -eq 0) { $dicha } else { $actual }
         }
         if (-not $Rama) { Fin 'NO  no se sabe la rama principal: repite con -Rama <rama>' 1 }
 
         $rel = '.ds-game-dev/project.json'
-        $sucio = $b.Git -and "$(Invoke-BuzonGit $b.Raiz @('diff', 'HEAD', '--name-only', '--', $rel))"
+        $sucio = "$(Invoke-BuzonGit $b.Raiz @('diff', 'HEAD', '--name-only', '--', $rel))"
         Set-Inbox $archivo $Tablero $Url $Rama
         Add-Registro $b.Raiz
         "escrito: $archivo"
 
         $ErrorActionPreference = 'Continue'
         $mensaje = "chore: buz$([char]0xF3)n del proyecto"
-        if (-not $b.Git) {
-            git -C $b.Raiz init -q -b $Rama; $mal = $LASTEXITCODE
-            if (-not $mal) { git -C $b.Raiz add -A; $mal = $LASTEXITCODE }
-            if (-not $mal) { git -C $b.Raiz commit -q -m $mensaje; $mal = $LASTEXITCODE }
-        }
-        else {
-            if ($actual -ne $Rama) { "AVISO la copia principal esta en '$actual', no en '$Rama': el commit queda en '$actual'" }
-            git -C $b.Raiz ls-files --error-unmatch -- $rel *> $null
-            $mal = 0
-            if ($LASTEXITCODE) { git -C $b.Raiz add -- $rel; $mal = $LASTEXITCODE }
-            if (-not $mal) {
-                if (-not (git -C $b.Raiz status --porcelain -- $rel)) { Fin 'sin cambios que guardar: ya estaba asi' 0 }
-                if ($sucio) { "AVISO el commit incluye tambien otros cambios de project.json que no estaban guardados" }
-                git -C $b.Raiz commit -q -m $mensaje --only -- $rel; $mal = $LASTEXITCODE
-            }
+        if ($actual -ne $Rama) { "AVISO la copia principal esta en '$actual', no en '$Rama': el commit queda en '$actual'" }
+        git -C $b.Raiz ls-files --error-unmatch -- $rel *> $null
+        $mal = 0
+        if ($LASTEXITCODE) { git -C $b.Raiz add -- $rel; $mal = $LASTEXITCODE }
+        if (-not $mal) {
+            if (-not (git -C $b.Raiz status --porcelain -- $rel)) { Fin 'sin cambios que guardar: ya estaba asi' 0 }
+            if ($sucio) { "AVISO el commit incluye tambien otros cambios de project.json que no estaban guardados" }
+            git -C $b.Raiz commit -q -m $mensaje --only -- $rel; $mal = $LASTEXITCODE
         }
         if ($mal) { Fin 'AVISO el tablero queda escrito pero el commit fallo: mira git y guardalo' 1 }
         Fin "guardado: commit en '$(git -C $b.Raiz symbolic-ref --short -q HEAD)'" 0

@@ -35,7 +35,7 @@ Cuando `proyecto.ps1` dice `SIN TABLERO` (también un proyecto ya empezado, la p
 3. `declare_capabilities` con el `slug`, `base_version` = la versión que devolvió la publicación y `capabilities: {"db": {"rules": [{"path": "fichas", "read": "owner", "write": "owner"}]}}`.
 4. `read_declaration`: la regla está y `read` es `"owner"`.
 5. `db_list` de `fichas` responde vacío.
-6. `proyecto.ps1 -Tablero <slug> -Url <url> -Rama <rama principal>` (con `-IniciaGit` si el proyecto no tiene git).
+6. `proyecto.ps1 -Tablero <slug> -Url <url> -Rama <rama principal>` (si el proyecto no tiene git, antes se adopta: skill `ds-game-dev`, `references/arranque.md`).
 7. `proyecto.ps1` sin opciones sale bien.
 
 Un tablero por proyecto: no se crea un segundo ni se comparte con nadie.
@@ -58,7 +58,7 @@ Estados: `nueva` → `marcha` → `espera` (falta una respuesta) o `consola` (fa
 - **Hija:** toda obra. Una hija, una entrega visible. Otro tema es otra hija, aunque la primera siga abierta. Dos hijas no tocan los mismos archivos a la vez: la segunda espera como `nueva` y se dice en su `resumen`.
 - **Para después:** ideas sin decisión. Se apuntan y no se empieza nada.
 - El freno (`freno.ps1`) impide hacer obra aquí. Si salta, no se rodea: se abre una hija. Solo lo levanta el usuario escribiendo «hazlo tú aquí».
-- El freno solo deja pasar aquí los ayudantes `lector`, `relevo`, `cierre`, `Explore`, `web-fetch` y `claude-code-guide` (lo que hacen ellos ya no lo mira) y la carpeta `notas/` de la raíz del proyecto. `cierre` hace obra: solo se lanza con el sí del usuario.
+- El freno solo deja pasar aquí los ayudantes `lector`, `relevo`, `cierre`, `Explore`, `web-fetch` y `claude-code-guide` (lo que hacen ellos ya no lo mira) y la carpeta `notas/` de la raíz del proyecto. `cierre` hace obra: solo se lanza con el sí del usuario a unir esa entrega; entonces es él quien une y retira la copia.
 
 ## Abrir una hija
 
@@ -86,18 +86,18 @@ Si tu contexto se resume dos veces, escribe en la ficha hechos, pendientes y sig
 
 - **Relevo:** hija nueva sobre la misma rama, con lo escrito en la ficha. La vieja se titula `RELEVADA`. El propio buzón se releva igual: a la segunda compactación, deja el tablero al día y di «abre una sesión nueva y escribe buzón».
 - **Unión:** una sola hija integradora por versión. Une las ramas de una en una en la rama de la versión, siempre con `git merge --no-ff` (sin él, `comprueba.ps1` no puede confirmar la unión), y tras cada una compila y pasa la prueba de encendido (la que diga el AGENTS.md del proyecto; como mínimo su `bootCheck`). Si choca o falla, deshace esa unión y devuelve la ficha a `marcha` con el motivo; no la arregla ella. Cada unión comprobada la remata retirando la copia de esa rama («Disco»).
-- **Hecha** exige tres cosas: al menos dos rondas de revisión, la última sin fallos reales; `comprueba.ps1 -Rama <rama> -Base <base>` responde SI; y, si toca al juego, el usuario la ha jugado en la DS. Mientras solo falte esto último, `consola`.
+- **Hecha** exige tres cosas: al menos dos rondas de revisión, la última sin fallos reales; `comprueba.ps1 -Rama <rama> -Base <base>` responde SI (si la rama ya se borró tras unirla, vale el SI que dio antes de borrarla, apuntado en el `resumen` de la ficha); y, si toca al juego, el usuario la ha jugado en la DS. Mientras solo falte esto último, `consola`.
 - **Piden siempre su sí en esa sesión:** unir a `<rama principal>`, subir a la DS, borrar algo que no esté guardado en git, publicar (crear el tablero privado del proyecto no cuenta).
 
 ## Disco
 
-Nadie deja basura: quien genera, borra. `disco.ps1` informa (`-Todos` mira todos los proyectos); `-Limpia` borra solo lo que se regenera; `-Copia <ruta>` dice qué hay en una copia que git no protege, y se mira siempre antes de retirarla. Lo marcado MIRAR se decide mirando el contenido, nunca por tamaño: puede haber originales. Para borrar algo de otra sesión, primero se mira y, si no está guardado, se pregunta al usuario en términos de producto. **El buzón nunca retira copias.** Las retira la hija que une; si no la hay, o la ficha es `descartada` y el usuario ha dicho sí a perder lo no guardado, una hija corta de limpieza. Siempre después de `disco.ps1 -Copia <ruta>`, porque `git worktree remove` borra sin avisar lo que git ignora; se usa la herramienta del proyecto o `git worktree remove` sin forzar. Con la unión comprobada y la copia retirada, la ficha pasa a `hecha` si cumple sus tres condiciones; si toca al juego y falta probarla en la DS, a `consola`. Avisa si quedan menos de 100 GB libres.
+Nadie deja basura: quien genera, borra. `disco.ps1` informa (`-Todos` mira todos los proyectos); `-Limpia` borra solo lo que se regenera; `-Copia <ruta>` dice qué hay en una copia que git no protege, y se mira siempre antes de retirarla. Lo marcado MIRAR se decide mirando el contenido, nunca por tamaño: puede haber originales. Para borrar algo de otra sesión, primero se mira y, si no está guardado, se pregunta al usuario en términos de producto. **El buzón nunca retira copias por su mano.** Las retira quien une (la hija o el ayudante `cierre`); si no la hay, o la ficha es `descartada` y el usuario ha dicho sí a perder lo no guardado, una hija corta de limpieza. Siempre después de `disco.ps1 -Copia <ruta>`, porque `git worktree remove` borra sin avisar lo que git ignora; se usa la herramienta del proyecto o `git worktree remove` sin forzar. Con la unión comprobada y la copia retirada, la ficha pasa a `hecha` si cumple sus tres condiciones; si toca al juego y falta probarla en la DS, a `consola`. Avisa si quedan menos de 100 GB libres.
 
 ## Repaso diario
 
 Lo lanza la tarea programada `buzon-repaso-diario`. No abre sesiones, no une y no pregunta por chat: deja los tableros en orden. Recorre `proyecto.ps1 -Lista`, un tablero por proyecto, y hace los pasos 1 a 5 en cada uno; `disco.ps1 -Todos -Limpia` se ejecuta una sola vez. Como mucho tres preguntas nuevas al día en total.
 
-1. Cruza fichas con sesiones (`list_sessions`) y ramas (`git worktree list`, `comprueba.ps1 -Proyecto <carpeta>`). Sesión u obra sin ficha: se crea. Ficha en `marcha` sin sesión viva ni cambios en 3 días: pasa a `espera` con «esto quedó a medias: ¿lo sigo, lo guardo para después o lo borro?».
+1. Cruza fichas con sesiones (`list_sessions`) y ramas (`git worktree list`, `comprueba.ps1 -Proyecto <carpeta> -Rama <rama>` por cada ficha con rama sin borrar). Sesión u obra sin ficha: se crea. Ficha en `marcha` sin sesión viva ni cambios en 3 días: pasa a `espera` con «esto quedó a medias: ¿lo sigo, lo guardo para después o lo borro?».
 2. Ordena el árbol: hija con entrega propia pasa a colgar del tema, no de otra hija; padre con todo hecho pasa a `hecha` si cumple; duplicadas se funden conservando las citas.
 3. `consola` desde hace más de 3 días: «¿llegaste a probar X?», con opciones Sí, va bien / Sí, y falla / Todavía no.
 4. Disco: lo MIRAR de más de 1 GB se investiga y, si hay que decidir, una ficha con pregunta.

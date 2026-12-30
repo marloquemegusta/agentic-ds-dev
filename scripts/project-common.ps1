@@ -54,14 +54,17 @@ function Get-DsBuildInfoPath {
     return (Join-Path $Project ".ds-game-dev\build\out\$stem.buildinfo.json")
 }
 
-# Escenario de la prueba de encendido declarado para una ROM en bootReceipt.scenarios: por variante o, sin buildinfo o
-# renombrada, por el contrato de su marca de ROM parcial (<rom>.partial.json). '' si no hay.
+# Escenario de la prueba de encendido declarado para una ROM en bootReceipt.scenarios: por variante o por el contrato
+# de su marca de ROM parcial (<rom>.partial.json). '' si no hay.
 function Get-DsReceiptScenario($Config, [string]$Variant, [string]$Rom) {
     if (-not $Config.bootReceipt -or -not $Config.bootReceipt.scenarios) { return '' }
     $names = @($Variant)
     try {
-        $contract = "$((Get-Content -Raw -Encoding UTF8 -LiteralPath "$Rom.partial.json" -ErrorAction Stop | ConvertFrom-Json).contract)"
-        $names += ($contract -split '[\\/]')[-1] -replace '\.txt$', ''
+        $mark = Get-Content -Raw -Encoding UTF8 -LiteralPath "$Rom.partial.json" -ErrorAction Stop | ConvertFrom-Json
+        $contract = ("$($mark.contract)" -split '[\\/]')[-1] -replace '\.txt$', ''
+        # Una ROM parcial vigente no lleva los archivos del juego completo: no le vale el escenario de 'default'.
+        $current = "$($mark.romSha256)" -eq (Get-FileHash -LiteralPath $Rom -Algorithm SHA256).Hash
+        $names = if ($current) { @($contract) + @($Variant | Where-Object { $_ -ne 'default' }) } else { @($Variant, $contract) }
     } catch { }
     foreach ($n in $names) {
         $p = @($Config.bootReceipt.scenarios.PSObject.Properties | Where-Object { $_.Name -eq $n })

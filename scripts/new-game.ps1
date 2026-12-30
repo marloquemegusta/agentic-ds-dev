@@ -161,7 +161,7 @@ function Protect-LocalFiles {
     $lines = @()
     $tracked = @(Get-GitNames @('--cached'))
     $own = [ordered]@{
-        '*.nds.*.json' = '\.nds\.\w+\.json$'; '.worktrees/' = '(^|/)\.worktrees/'; 'assets/inbox/' = '^assets/inbox/'
+        'artifacts/' = '^artifacts/'; '*.nds.*.json' = '\.nds\.\w+\.json$'; '.worktrees/' = '(^|/)\.worktrees/'; 'assets/inbox/' = '^assets/inbox/'
         '.claude/settings.local.json' = '^\.claude/settings\.local\.json$'
         '.ds-game-dev/build/' = '^\.ds-game-dev/build/'; '.ds-game-dev/ftp.local.json' = '^\.ds-game-dev/ftp\.local\.json$'
         '__pycache__/' = '(^|/)__pycache__/'; 'include/build_tag.h' = '^include/build_tag\.h$'

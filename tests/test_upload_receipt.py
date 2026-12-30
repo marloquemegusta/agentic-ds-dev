@@ -57,6 +57,7 @@ class UploadReceiptTest(unittest.TestCase):
             "missing": dict(args=["-FullRom"], check=check, script="open('ran', 'w')"),
             "partial_big": dict(variant="mini-x", partial=True, args=["-SkipBootCheck"]),
             "mini_small": dict(variant="mini-x", size=SMALL, args=["-SkipBootCheck"]),
+            "partial_default": dict(partial="otra-escena", args=["-SkipBootCheck"]),
             "listed_variant": dict(variant="mini-demo-v10", partial=True, args=["-SkipBootCheck"]),
             "fail": dict(receipt={"resultado": "FAIL"}, args=["-FullRom"]),
             "broken": dict(receipt="{roto", args=["-FullRom"]),
@@ -155,7 +156,7 @@ class UploadReceiptTest(unittest.TestCase):
         self.assertFalse((self.results["missing"][2] / "ran").exists())
 
     def test_unlisted_mini_roms_are_exempt_and_quiet(self):
-        for name in ("partial_big", "mini_small"):
+        for name in ("partial_big", "mini_small", "partial_default"):
             self.assert_passes(name, False)
             self.assertNotIn("BOOT_RECEIPT", self.results[name][1])
 

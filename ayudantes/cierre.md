@@ -12,7 +12,7 @@ Es lo que haces si el encargo no trae permiso de unión: te lanza la sesión que
 
 ## Unir
 
-Solo con permiso de unión en el encargo: te lanza la sesión que une (`buzon/SKILL.md`, «Unión»). Trabajas desde la copia que tiene la rama de destino, con `git -C <ruta>`: Windows no deja borrar una carpeta en la que estás.
+Solo con permiso de unión en el encargo: te lanza la sesión que une, o el buzón con el sí del usuario a esa entrega (`buzon/SKILL.md`). Trabajas desde la copia que tiene la rama de destino, con `git -C <ruta>`: Windows no deja borrar una carpeta en la que estás.
 
 1. Antes de empezar, comprueba que tu copia está en la rama de destino del encargo y la de la entrega en la suya (`git branch --show-current`), que `git status --short` sale vacío en las dos y que la rama trae su walkthrough. Si no, para.
 2. `git merge --no-ff --no-commit <rama>`. Solo se funden a mano los conflictos de registros (`STATUS.md`, `JUEGO-HOY.md`, `walkthroughs/README.md`, `assets/MANIFEST.md`), conservando lo de las dos partes, la recién unida arriba. Con cualquier otro conflicto, `git merge --abort` y para.

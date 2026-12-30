@@ -10,7 +10,7 @@ param(
     [switch]$SkipBootCheck,
     # Escenario(s) de la prueba de arranque (relativos al proyecto); manda sobre buildinfo bootScenarios y project.json bootCheck.
     [string[]]$BootScenario,
-    # Runs the ROM checks (sha, stale, variant) and stops before touching the network.
+    # Runs every check (ROM, receipt, console reachable, boot scenario) and stops before transferring.
     [switch]$DryRun,
     # Permite subir una ROM de mas de 10 MB que no sea una ROM parcial de build-partial-rom.ps1 (el juego completo); sin el, se rechaza para no mandarlo en lugar de la mini ROM.
     [switch]$FullRom,
@@ -75,7 +75,7 @@ if (-not $rom.StartsWith("$projectFull\", [StringComparison]::OrdinalIgnoreCase)
 $variant = 'unknown'
 $infoPath = Get-DsBuildInfoPath $projectFull $rom
 if (Test-Path -LiteralPath $infoPath) {
-    $info = Get-Content -Raw -LiteralPath $infoPath | ConvertFrom-Json
+    $info = Get-Content -Raw -Encoding UTF8 -LiteralPath $infoPath | ConvertFrom-Json
     $variant = "$($info.variant)"
     $sha = (Get-FileHash -LiteralPath $rom -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($sha -ne "$($info.romSha256)".ToLowerInvariant()) {
@@ -172,7 +172,7 @@ $romItem = Get-Item -LiteralPath $rom
 $localSize = $romItem.Length
 $romAge = [int]((Get-Date) - $romItem.LastWriteTime).TotalMinutes
 if ($info -and (Test-Path -LiteralPath $infoPath)) {
-    $info = Get-Content -Raw -LiteralPath $infoPath | ConvertFrom-Json
+    $info = Get-Content -Raw -Encoding UTF8 -LiteralPath $infoPath | ConvertFrom-Json
     $sha2 = (Get-FileHash -LiteralPath $rom -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($sha2 -ne "$($info.romSha256)".ToLowerInvariant()) { Stop-Ds "ROM_UNKNOWN: $rom no coincide con la ROM registrada por build-project.ps1 tras el chequeo previo. Recompila antes de subir." }
     $variant = "$($info.variant)"

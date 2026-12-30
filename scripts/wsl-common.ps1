@@ -8,21 +8,22 @@ function ConvertTo-DsWslPath {
     param([Parameter(Mandatory)] [string]$Path)
     # Paths that do not exist yet (outputs) are converted by rule.
     $exists = Test-Path -LiteralPath $Path
-    $resolved = if ($exists) { (Resolve-Path -LiteralPath $Path).Path } else { [IO.Path]::GetFullPath($Path) }
+    $resolved = if ($exists) { (Resolve-Path -LiteralPath $Path).Path } else { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path) }
     if ($script:DsWslPathCache.ContainsKey($resolved)) { return $script:DsWslPathCache[$resolved] }
     $converted = $null
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     # wslpath answers in UTF-8; the console default would break accents in the path.
-    $encoding = [Console]::OutputEncoding
+    $encoding = $null
     try {
+        try { $encoding = [Console]::OutputEncoding } catch { }
         try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
         if (-not $exists) { throw 'skip wslpath' }
         $out = & wsl.exe wslpath -a ($resolved.Replace('\', '/')) 2>$null
         if ($LASTEXITCODE -eq 0 -and $out) { $converted = ("$out").Trim() }
     } catch { } finally {
         $ErrorActionPreference = $previous
-        try { [Console]::OutputEncoding = $encoding } catch { }
+        if ($encoding) { try { [Console]::OutputEncoding = $encoding } catch { } }
     }
     if (-not $converted -or -not $converted.StartsWith('/')) {
         $converted = "/mnt/$($resolved.Substring(0,1).ToLowerInvariant())$($resolved.Substring(2).Replace('\','/'))"
@@ -97,10 +98,11 @@ function Invoke-DsRunner {
     $log = New-Object System.Collections.Generic.List[string]
     $worst = 0
     $previousPreference = $ErrorActionPreference
-    $previousEncoding = [Console]::OutputEncoding
+    $previousEncoding = $null
+    try { $previousEncoding = [Console]::OutputEncoding } catch { }
     $ErrorActionPreference = 'Continue'
     try {
-        [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+        try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
         foreach ($a in $runs) {
             & wsl.exe @a 2>&1 | ForEach-Object {
                 $line = "$_"
@@ -111,7 +113,7 @@ function Invoke-DsRunner {
         }
     } finally {
         $ErrorActionPreference = $previousPreference
-        [Console]::OutputEncoding = $previousEncoding
+        if ($previousEncoding) { try { [Console]::OutputEncoding = $previousEncoding } catch { } }
     }
     [IO.File]::WriteAllLines($LogPath, $log, (New-Object System.Text.UTF8Encoding($false)))
     return $worst

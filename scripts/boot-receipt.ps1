@@ -15,6 +15,7 @@ function Get-Sha([string]$Path) { return (Get-FileHash -LiteralPath $Path -Algor
 $root = (Resolve-Path -LiteralPath $ProjectPath).Path.TrimEnd('\')
 $config = Get-DsProjectConfig $root
 if (-not $RomPath) { $RomPath = Get-DsRomPath $config $root }
+if (-not [IO.Path]::IsPathRooted($RomPath) -and -not (Test-Path -LiteralPath $RomPath)) { $RomPath = Join-Path $root $RomPath }
 if (-not (Test-Path -LiteralPath $RomPath -PathType Leaf)) { Stop-Receipt "no existe la ROM $RomPath." }
 $rom = (Resolve-Path -LiteralPath $RomPath).Path
 $receipt = "$rom.encendido.json"
@@ -36,7 +37,7 @@ if (-not $list.Count) { Stop-Receipt "la variante '$variant' no tiene prueba de 
 $out = Join-Path $root "artifacts\encendido\$([IO.Path]::GetFileNameWithoutExtension($rom))-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
 $shas = @()
 foreach ($scenario in $list) {
-    $path = Join-Path $root $scenario
+    $path = if ([IO.Path]::IsPathRooted($scenario)) { $scenario } else { Join-Path $root $scenario }
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { Stop-Receipt "no existe el escenario $path." }
     $shas += Get-Sha $path
     # *>&1: el resultado sale por Write-Host.

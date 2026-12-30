@@ -1,6 +1,6 @@
 # NitroFS & Streaming Audio (BlocksDS + Maxmod)
 
-Nintendo DS Main RAM (`ewram`) is **4 MB**, while a `.nds` ROM can hold tens of megabytes in **NitroFS** (`nitro:/`). Use NitroFS whenever static assets approach the `ewram` ceiling (`section '.bss' is not within region 'ewram'`).
+How to set up **NitroFS** (`nitro:/`) and streamed audio. What fits in memory and when the cartridge may be read: `memoria-y-carga.md`. The linker error `section '.bss' is not within region 'ewram'` means static data no longer fits: move assets to NitroFS.
 
 ## 1. Main RAM vs NitroFS Decision Rule
 
@@ -16,7 +16,7 @@ Nintendo DS Main RAM (`ewram`) is **4 MB**, while a `.nds` ROM can hold tens of 
    { "source": "nitrofiles", "destination": "nitrofiles" },
    { "source": "assets/sfx/baked", "destination": "audio" }
    ```
-2. **Project `Makefile` (`templates/blocksds-test/Makefile`):**
+2. **Project `Makefile`.** Copy the skill's `templates/blocksds-test/` into the project (e.g. `blocksds/`), point `buildTemplate` at it and edit that copy, never the skill's:
    ```makefile
    NITROFSDIR := nitrofiles
    AUDIODIRS := audio

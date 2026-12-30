@@ -4,7 +4,7 @@ function Get-DsProjectConfig {
     param([Parameter(Mandatory)] [string]$Project)
     $path = Join-Path $Project '.ds-game-dev\project.json'
     if (-not (Test-Path -LiteralPath $path)) { throw "Falta el contrato del proyecto: $path" }
-    return (Get-Content -Raw -LiteralPath $path | ConvertFrom-Json)
+    return (Get-Content -Raw -Encoding UTF8 -LiteralPath $path | ConvertFrom-Json)
 }
 
 function Get-DsTemplatePath {

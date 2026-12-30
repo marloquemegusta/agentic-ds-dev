@@ -2,3 +2,8 @@
 artifacts/
 .ds-game-dev/build/
 __pycache__/
+.worktrees/
+assets/inbox/
+include/build_tag.h
+.ds-game-dev/ftp.local.json
+.claude/settings.local.json

@@ -1,6 +1,6 @@
 ---
 name: ds-game-dev
-description: Use when working on a Nintendo DS / NDS homebrew game (C, libnds, BlocksDS): building ROMs, testing in headless DeSmuME, writing scenarios, profiling, debugging with GDB, or uploading to a DS over FTP.
+description: Use when working on a Nintendo DS / NDS homebrew game (C, libnds, BlocksDS): starting a new game from a single message («hazme un juego de DS de…»), adopting an existing project that lacks repository, rules or documents, building ROMs, testing in headless DeSmuME, writing scenarios, profiling, debugging with GDB, or uploading to a DS over FTP.
 metadata:
   short-description: Offline Nintendo DS build, test, profile and upload workflow
 ---
@@ -14,9 +14,19 @@ Docker or WSL2 is missing, report it and stop before changing the system. If the
 image is not loaded use `scripts/load-blocksds-image.ps1` (never pull during an
 offline run). Setup details: `README.md`.
 
+## Where to start
+
+| Situation | Read |
+| :--- | :--- |
+| The user asks for a new DS game, from any folder | `references/arranque.md` and do it: one message is enough |
+| A DS project without Git, `AGENTS.md` or documents | `references/arranque.md`, «Proyecto que ya existe» |
+| Any work inside a project | `references/forma-de-trabajo.md` (rules shared by every game, with an index of the rest), then the project's `AGENTS.md` |
+
+General rules live in this skill once; projects link to them and only keep what is their own.
+
 ## Work intake: the inbox (mandatory)
 
-Every request enters through the project's inbox: skill `buzon` (folder `buzon/` of this skill). If `inbox.board` is missing or empty in `project.json`, creating the board comes first (`buzon/SKILL.md`, «Crear el tablero»). If the `buzon` skill is not listed, link the folder with a junction, `cmd /c mklink /J "%USERPROFILE%\.claude\skills\buzon" "<skill>\buzon"`, and meanwhile read and follow `buzon/SKILL.md`. Exceptions: a session that got its task from an inbox works on it directly; questions and short lookups are just answered; if the environment has no tools to open sessions or publish boards, say so in one line and work in your own branch and worktree.
+Every request enters through the project's inbox: skill `buzon` (folder `buzon/` of this skill). If `inbox.board` is missing or empty in `project.json`, creating the board comes first (`buzon/SKILL.md`, «Crear el tablero»). If the `buzon` skill is not listed, link the folder with a junction, `cmd /c mklink /J "%USERPROFILE%\.claude\skills\buzon" "<skill>\buzon"`, and meanwhile read and follow `buzon/SKILL.md`. Exceptions: creating or adopting a project is done directly, in the session where it is asked; a session that got its task from an inbox works on it directly; questions and short lookups are just answered; if the environment has no tools to open sessions or publish boards, say so in one line and work in your own branch and worktree.
 
 ## What the emulator can and cannot prove
 
@@ -36,6 +46,8 @@ Every request enters through the project's inbox: skill `buzon` (folder `buzon/`
 | Script | Key parameters / output |
 | :--- | :--- |
 | `check-toolchain.ps1` | `[-ProjectPath]`; `DS_CHECK` lines, `DS_TOOLCHAIN=PASS\|INCOMPLETE` |
+| `new-game.ps1` | `-ProjectPath -Title [-Branch] [-Story]` new game; `-Adopt` existing project; `-Commit` first save. Repository, documents and helpers, never overwriting; `DS_NEW_GAME=READY\|COMMITTED\|NOTHING\|FAIL` |
+| `check-docs.ps1` | `-ProjectPath`; missing documents, word caps, unfilled marks, broken links; `DS_DOCS=PASS\|FAIL pendientes=N` |
 | `scaffold-project.ps1` | `-ProjectPath [-Title]`; layout, `project.json`, starter ROM source, smoke scenario, C test |
 | `build-project.ps1` | `-ProjectPath [-Variant a[,b,c]] [-Define NAME=VAL] [-OutputRom] [-Clean] [-Contract] [-NitroTrace] [-BootScenario]`; `DS_BUILD=PASS ... warnings= new_warnings= seconds=` (varias variantes: `DS_BUILD_ALL=`) |
 | `run-host-tests.ps1` | `-ProjectPath [-Filter] [-TailLines]`; `DS_HOST_TESTS=PASS\|FAIL` |
@@ -76,17 +88,14 @@ The first WSL call can cost ~30 s (cold start); the scripts keep WSL warm after 
 
 Build products: the ROM plus `.ds-game-dev/build/out/<rom stem>.{elf,map,buildinfo.json}`
 (sha256, variant, defines, warning totals). Scenarios and GDB resolve symbols from
-them and refuse a mismatching ROM. The build is incremental and compiles in a Docker volume per variant (`dsbuild-<hash>-<variant>`, container `dsb-<hash>-<variant>`), not on the Windows tree: ~2-3 s unchanged, ~4-5 s touching one file, ~11 s clean. Several variants at once: `-Variant default,perf,sandbox` (in parallel). If Docker resets or `.ds-game-devuild` is deleted, the next build rebuilds the volume by itself. Cleanup: `docker rm -f $(docker ps -aq --filter name=dsb-)` and `docker volume rm $(docker volume ls -q --filter name=dsbuild-)`. The ROM is not byte-identical to those of the old script (link order changed) but is stable between new builds. `DS_BUILD_TRACE=1` shows per-phase times. The warning ledger reports the total even on incremental builds. The emulator is a release build (~120 fps); `run-scenarios.ps1 -Parallel N` splits the suite (default automatic, 1 = serial). 
-New project: ask before scaffolding, then draft the project's
-`AGENTS.md`/`DESIGN.md` and wait for approval. For walkthroughs and status
-documents follow the project's `AGENTS.md`.
+them and refuse a mismatching ROM. The build is incremental and compiles in a Docker volume per variant (`dsbuild-<hash>-<variant>`, container `dsb-<hash>-<variant>`), not on the Windows tree: ~2-3 s unchanged, ~4-5 s touching one file, ~11 s clean. Several variants at once: `-Variant default,perf,sandbox` (in parallel). If Docker resets or `.ds-game-dev/build` is deleted, the next build rebuilds the volume by itself. Cleanup: `clean-build-cache.ps1`. The ROM is not byte-identical to those of the old script (link order changed) but is stable between new builds. `DS_BUILD_TRACE=1` shows per-phase times. The warning ledger reports the total even on incremental builds. The emulator is a release build (~120 fps); `run-scenarios.ps1 -Parallel N` splits the suite (default automatic, 1 = serial). 
 
 ## Verification levels (detail: `references/verification-levels.md`)
 
 | Level | What | Proves |
 | :--- | :--- | :--- |
 | L0 | `build-project.ps1`, 0 new warnings | It compiles and links |
-| L1 | `run-host-tests.ps1` | Pure logic. Prefer C tests (gcc + ASan/UBSan, `references/host-tests.md`) over Python mirrors or regex-on-source, which do not test the C |
+| L1 | `run-host-tests.ps1` | Pure logic. Prefer C tests (gcc + ASan/UBSan, `references/host-tests.md`) over Python mirrors, which do not test the C. Never tests that open the source and search for text |
 | L2 | Targeted scenario(s): state assertions + `debug.log` | The changed behaviour through real input in the ROM |
 | L3 | `run-scenarios.ps1`, full suite | No regressions; run once before merge |
 | L4 | Hardware (`references/hardware-workflow.md`) | Performance, audio, SD, feel |
@@ -146,18 +155,15 @@ screen at y >= 192, so subtract 192 from a capture y. `tap` holds until
 
 - Budget: one frame at 59.826 Hz = **560,190 `cpuGetTiming()` bus ticks**
   (33.514 MHz); 33,514 ticks = 1 ms, not a frame. Always name the counter.
-- No `float`/`double` in per-frame code; use fixed point (8.8 / 12.12). Use the
+- No `float`/`double` in game code; use fixed point (8.8 / 12.12). Use the
   hardware divider and root (`div32`, `mod32`, `sqrt32`); avoid C `/` and `%` in hot loops.
-- No unaligned 32-bit access; use 16-bit halfwords, `memcpy` or DMA. VRAM needs
-  16/32-bit writes on hardware, not 8-bit.
-- Main RAM to DMA: `DC_FlushRange` the source first; `DC_InvalidateRange` the
-  destination before the CPU reads DMA-written RAM.
-- OAM: 128 sprites, 32 affine matrices, per-scanline sprite limits.
-- `MODE_FB0/FB1` shows a raw VRAM bank and disables BGs, sprites and 3D on that engine.
+- Read `references/performance-architecture.md` §3-5 before writing render, VRAM or
+  DMA code: alignment, 8-bit writes, cache flushes and framebuffer modes behave
+  differently on hardware than in the emulator.
+- OAM, per 2D engine: 128 sprites, 32 affine matrices, per-scanline sprite limits.
 - Measure on the DS. A feature that looks fine but drops below 60 FPS on the
-  console is not done. Emulator ticks approximate an original DS at 67 MHz
-  (+-15 % across the 24 ARM9 microbenchmarks of `bench/timing` against a DS in DS mode; not validated on whole scenes, instruction cache, 3D/GX or the ARM7; `bench/timing/README.md`), not a DSi in DSi mode.
-- **NitroFS & audio (`references/nitrofs-audio.md`):** keep static `ewram` under 4 MB by placing BGM streams (`mmStreamOpen` from `nitro:/`) and per-biome assets in `NITROFSDIR`, and Maxmod SFX banks in `AUDIODIRS` (`-lmm9 -lnds9`).
+  console is not done.
+- **Memory and cartridge reads:** `references/memoria-y-carga.md`, before adding any content. Setup of NitroFS and audio: `references/nitrofs-audio.md`.
 
 ## Hardware loop (detail: `references/hardware-workflow.md`)
 
@@ -194,9 +200,8 @@ about audio, timing or hardware. Hardware-only crashes: the `ds_crash` log on th
 
 ## Boundaries
 
-- Product decisions: the project's `DESIGN.md`. Invariants: `TECHNICAL.md`.
-  Process, branches, commits, merges: `AGENTS.md`. Do not invent product behaviour.
+- Which document holds what: `references/documentos.md`. Do not invent product behaviour.
 - Changes to this skill go on a branch/worktree of the skill repo
-  (`agentic-ds-dev.wt-<name>`), never on its `main` checkout.
+  (`.worktrees/<name>`), never on its `main` checkout.
 - No Android/ADB, melonDS or NO$GBA unless the project authorizes it.
 - The runtime's `--jit` is experimental (it froze a real ROM); never use it for evidence.

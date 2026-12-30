@@ -45,6 +45,6 @@ if (Test-Path -LiteralPath $starter) {
     }
 }
 Write-Output "DS_SCAFFOLD=READY project=$root starter_files=$copied"
-Write-Output 'NEXT=Ask product questions; draft project documents and wait for approval before writing them.'
+Write-Output 'NEXT=New games go through new-game.ps1 (references/arranque.md): it calls this script and adds repository, documents and helpers.'
 $inbox = ([IO.File]::ReadAllText($configPath, [Text.Encoding]::UTF8) | ConvertFrom-Json).inbox
 if (-not $inbox.board) { Write-Output "INBOX=EMPTY first create the project's inbox board (see $skillRoot\buzon\SKILL.md, section 'Crear el tablero')" }

@@ -66,9 +66,8 @@ The data cache is write-back and DMA bypasses it.
 - RAM to RAM: choose `memcpy` or DMA by measurement. Cached `memcpy` often wins
   for small or moderate sizes; DMA has setup, bus and coherency costs. Prefer
   removing the copy (hardware scrolling, tile streaming, drawing in place).
-- Hardware divider and root: `div32`, `mod32`, `sqrt32`. C `/` and `%` call a
-  library routine; avoid them in hot loops, or use shifts and reciprocal tables.
-- No `float`/`double` in per-frame code (soft-float); use 8.8 or 12.12 fixed point.
+- Arithmetic (fixed point, hardware divider): `SKILL.md`, «Performance rules». In
+  hot loops, shifts and reciprocal tables beat even the hardware divider.
 
 ## 5. Patterns for a software framebuffer (type A)
 
@@ -126,12 +125,29 @@ Use a uniform grid whose cell size is the largest interaction radius, build it
 in O(N) with head/next index arrays each frame, and query the 3x3 neighbourhood
 for avoidance, range queries and hit tests.
 
+### F. Lessons from shipped scenes
+
+- A full-screen mask updated bit by bit (`mask[i >> 3] |= 1 << (i & 7)`) costs
+  12-15 ms per frame from main RAM. Work on aligned 32-bit words, or store runs.
+- Occlusion by tall scenery: bake runs sorted by (y, x) with a per-row start index
+  and binary-search the first run that reaches the actor's x. Hide an actor pixel
+  when the run's ground y is greater than the actor's feet y. Do not pad the masks:
+  padding cuts the actor in mid-air.
+- Scenery the player can walk both behind and in front of does not fit in fixed
+  background layers; decide it before drawing the art.
+- Tiled backgrounds: budget the distinct tiles of the worst window (33x25 tiles on
+  screen), not of the whole map, and check it when baking.
+- Visible bands while a region is redrawn: compose it off-screen and copy it in
+  one VBlank.
+- Hiding every per-frame cost behind an average hides the stutter: spread bursts
+  (a hit that loads, decompresses and draws at once) over several frames.
+
 ## 6. Telemetry
 
 Measure stages separately with `cpuStartTiming`/`cpuGetTiming` or the
 `templates/dsagent/ds_perf` kit; label units; keep headroom for audio,
 interrupts and transfer variance. Count frames over budget and frames that spanned
-more than one VBlank, not just averages. DeSmuME's ticks approximate an original
-DS at 67 MHz (+-15 % across the 24 ARM9 microbenchmarks of `bench/timing` against a DS in DS mode; not validated on whole scenes, instruction cache, 3D/GX or the ARM7; see `bench/timing/README.md`) and say nothing about a DSi in DSi mode (133 MHz). Prefer DeSmuME for A/B
+more than one VBlank, not just averages. What the emulator's
+ticks are worth: `SKILL.md`, «What the emulator can and cannot prove». Prefer DeSmuME for A/B
 comparison of the same scenario; validate the exact ROM on the DS before claiming 60 FPS, and
 mark the result unverified if hardware was unavailable.

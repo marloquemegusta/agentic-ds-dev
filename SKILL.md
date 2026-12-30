@@ -14,6 +14,10 @@ Docker or WSL2 is missing, report it and stop before changing the system. If the
 image is not loaded use `scripts/load-blocksds-image.ps1` (never pull during an
 offline run). Setup details: `README.md`.
 
+## Work intake: the inbox (mandatory)
+
+Every request enters through the project's inbox: skill `buzon` (folder `buzon/` of this skill). If `inbox.board` is missing or empty in `project.json`, creating the board comes first (`buzon/SKILL.md`, «Crear el tablero»). If the `buzon` skill is not listed, link the folder with a junction, `cmd /c mklink /J "%USERPROFILE%\.claude\skills\buzon" "<skill>\buzon"`, and meanwhile read and follow `buzon/SKILL.md`. Exceptions: a session that got its task from an inbox works on it directly; questions and short lookups are just answered; if the environment has no tools to open sessions or publish boards, say so in one line and work in your own branch and worktree.
+
 ## What the emulator can and cannot prove
 
 - Proves: deterministic input handling, game state (memory read by symbol),
@@ -57,6 +61,7 @@ The first WSL call can cost ~30 s (cold start); the scripts keep WSL warm after 
 | `title`, `rom`, `outputRom` | Game title; ROM path in the project; ROM name the build produces |
 | `buildTemplate` | `skill-default` or a project path to a BlocksDS Makefile tree |
 | `blocksdsImage` | Docker image (default `skylyrac/blocksds:slim-latest`) |
+| `inbox` | `{board, url, mainBranch, blocked}`: the project's inbox board (`buzon/`). Empty `board` = not created yet; `blocked` = project scripts (names without extension) the inbox session may not run either |
 | `copy` | `[{source, destination}]` project dirs/files copied into the build tree |
 | `defines` | Project-wide compile defines (`NAME=VAL` or `-DNAME`) |
 | `variants` | `{name: {defines: [...]}}`; `-Variant name` builds `<rom stem>-<name>.nds` in its own tree |

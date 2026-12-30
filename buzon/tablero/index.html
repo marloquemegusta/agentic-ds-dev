@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Buzón</title>
+<meta name="claude:search" content="Tablero personal tipo Kanban con todos los encargos: qué espera respuesta, qué está en marcha, qué falta probar y qué se dejó para después. Se contestan preguntas con botones, se apuntan encargos nuevos y se ve el árbol de qué cuelga de qué. Fondo blanco o negro con acentos rojos.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,400..800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f3f3f3);--g:light-dark(#5c5c5c,#adadad);--l:light-dark(#d9d9d9,#383838);--s:light-dark(#f3f3f3,#1b1b1b);--r:light-dark(#c90026,#ff5a70);--ri:light-dark(#fff,#111)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,Arial,sans-serif;overflow-x:clip;overflow-wrap:break-word}
+header,main{max-width:1320px;margin:auto;padding-inline:max(3vw,16px)}header{padding-block:22px 10px}
+h1,h2{font-weight:800;font-stretch:112%;line-height:1.1;margin:0}h1{font-size:34px}h2{font-size:22px;margin:0 0 12px}h3{font-size:17px;line-height:1.3;margin:0 0 4px}p{margin:0 0 8px}
+button,input,textarea,select{font:inherit;color:inherit;background:var(--bg);border:1.5px solid var(--ink);border-radius:0;min-height:44px;padding:8px 14px}
+button{cursor:pointer;font-weight:600}button:hover,button[aria-pressed=true]{background:var(--ink);color:var(--bg)}:focus-visible{outline:3px solid var(--r);outline-offset:2px}button:disabled{opacity:.5}
+form{display:flex;gap:8px;flex-wrap:wrap}form textarea{flex:1 1 260px;resize:vertical;min-height:44px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.bar input{flex:1 1 180px}
+section{border-top:5px solid var(--ink);padding:16px 0 26px}.esp{border-color:var(--r)}
+.q{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px}
+.card{background:var(--s);padding:14px}.q .card{border:2px solid var(--r);background:none}
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:start}.cols>div>.card{margin-bottom:10px}
+.m{font-size:14px;color:var(--g)}.m a,.card a{color:inherit;text-underline-offset:3px}.ops{display:flex;flex-wrap:wrap;gap:8px;margin-block:10px}
+details summary{cursor:pointer;min-height:32px;font-size:14px;color:var(--g)}blockquote{margin:6px 0;padding:0;font-size:15px}blockquote::before{content:"«"}blockquote::after{content:"»"}
+ul{list-style:none;margin:0;padding:0}ul ul{margin-left:10px;padding-left:16px;border-left:2px solid var(--l)}li>div{padding:7px 0;display:flex;gap:4px 12px;flex-wrap:wrap;align-items:baseline}
+.e{font-size:14px;font-weight:600;border:1.5px solid var(--l);padding:0 7px}.e.espera,.e.consola{background:var(--r);color:var(--ri);border-color:var(--r)}
+.v{color:var(--g)}#msg{min-height:1.5em}[hidden]{display:none!important}
+@media(max-width:900px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.cols{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<header><h1>Buzón</h1><p class="m" id="msg" role="status">Cargando…</p>
+<form id="nuevo"><label for="txt" hidden>Encargo nuevo</label><textarea id="txt" rows="1" placeholder="Apunta un encargo; se recoge en la próxima sesión de buzón o en el repaso diario"></textarea><button>Apuntar</button></form>
+<div class="bar"><button id="b1" aria-pressed="true">Tablero</button><button id="b2" aria-pressed="false">Árbol</button><select id="area" aria-label="Área"><option value="">Todo</option></select><input id="busca" type="search" placeholder="Buscar" aria-label="Buscar"></div></header>
+<main id="vista"></main>
+<script type="module">{
+const E={nueva:'Nueva',marcha:'En marcha',espera:'Te espera',consola:'Pruébalo en la consola',despues:'Para después',hecha:'Hecha',descartada:'Descartada'};
+const $=i=>document.getElementById(i),V=$('vista'),dr={};let db,rows=[],modo='t',pend=false;
+const el=(t,p={},...h)=>{const e=document.createElement(t);for(const k in p)k in e?e[k]=p[k]:e.setAttribute(k,p[k]);e.append(...h.filter(x=>x!=null));return e};
+const fecha=s=>{const d=new Date(s);return isNaN(d)?'':d.toLocaleDateString('es',{day:'numeric',month:'short'})};
+const link=x=>/^https:\/\//.test(x?.u||'')?el('a',{href:x.u,target:'_blank',rel:'noopener'},String(x.t||'Ver')):null;
+const say=t=>$('msg').textContent=t;
+async function responde(r,t,b){t=t.trim();if(!t)return;b.disabled=true;try{await db.doc('fichas/'+r.id).update({respuesta:t,respondido:new Date().toISOString()});delete dr[r.id];say('Respuesta guardada. La recogerá el buzón.')}catch{b.disabled=false;say('No se ha podido guardar. Vuelve a intentarlo.')}}
+function card(r,q){const c=el('article',{className:'card'},el('h3',{},String(r.titulo||r.id)));
+ const p=r.padre&&rows.find(x=>x.id===r.padre);c.append(el('p',{className:'m'},[r.area,p&&'parte de '+p.titulo,fecha(r.actualizado)].filter(Boolean).join(' · ')));
+ if(r.resumen)c.append(el('p',{},String(r.resumen)));
+ if(q){if(r.pregunta)c.append(el('p',{},el('strong',{},String(r.pregunta))));
+  if(r.respuesta)c.append(el('p',{className:'m'},'Has contestado: '+r.respuesta));
+  else{const o=el('div',{className:'ops'});for(const x of Array.isArray(r.opciones)?r.opciones:[]){const b=el('button',{type:'button'},String(x));b.onclick=()=>responde(r,String(x),b);o.append(b)}
+   const i=el('textarea',{id:'r-'+r.id,rows:1,placeholder:'O contesta con tus palabras',value:dr[r.id]||''});i.oninput=()=>dr[r.id]=i.value;i.onblur=()=>{if(pend)setTimeout(pinta,200)};
+   const b=el('button',{},'Contestar'),f=el('form',{},i,b);f.onsubmit=e=>{e.preventDefault();responde(r,i.value,b)};c.append(o,f)}}
+ const ls=(Array.isArray(r.enlaces)?r.enlaces:[]).map(link).filter(Boolean);if(ls.length)c.append(el('p',{className:'m'},...ls.flatMap((a,i)=>i?[' · ',a]:[a])));
+ if(r.cita||r.rama)c.append(el('details',{},el('summary',{},r.cita?'Lo que pediste':'Más datos'),r.cita?el('blockquote',{},String(r.cita)):null,r.rama?el('p',{className:'m'},'Rama: '+r.rama):null));return c}
+const orden=(a,b)=>String(b.actualizado||'').localeCompare(String(a.actualizado||''));
+function pinta(){const a=document.activeElement;if(a?.id?.startsWith('r-')&&a.value){pend=true;return}pend=false;
+ const s=$('area'),v=s.value,as=[...new Set(rows.map(r=>r.area).filter(Boolean))].sort();s.replaceChildren(el('option',{value:''},'Todo'),...as.map(x=>el('option',{value:x},x)));s.value=as.includes(v)?v:'';
+ const t=$('busca').value.toLowerCase(),f=rows.filter(r=>(!s.value||r.area===s.value)&&(!t||JSON.stringify([r.titulo,r.resumen,r.cita,r.pregunta]).toLowerCase().includes(t))).sort(orden);
+ const n=rows.filter(r=>['espera','consola'].includes(r.estado)&&!r.respuesta).length;say(rows.length?(n?n+(n===1?' cosa te espera':' cosas te esperan'):'Nada te espera'):'Aún no hay encargos. Apunta el primero.');
+ V.replaceChildren();
+ if(modo==='a'){const ids=new Set(f.map(r=>r.id)),vis=new Set();const rama=r=>{if(vis.has(r.id))return null;vis.add(r.id);const h=f.filter(x=>x.padre===r.id).map(rama).filter(Boolean);return el('li',{className:/hecha|descartada/.test(r.estado)?'v':''},el('div',{},el('span',{className:'e '+(E[r.estado]?r.estado:'')},E[r.estado]||String(r.estado)),el('span',{},String(r.titulo))),h.length?el('ul',{},...h):null)};
+  const sec=new Map();for(const r of [...f.filter(r=>!ids.has(r.padre)),...f]){const li=rama(r);if(!li)continue;const x=r.area||'Sin área';sec.has(x)||sec.set(x,[]);sec.get(x).push(li)}
+  for(const x of [...sec.keys()].sort())V.append(el('section',{},el('h2',{},x),el('ul',{},...sec.get(x))));return}
+ const q=f.filter(r=>r.estado==='espera'||r.estado==='consola').sort((a,b)=>!!a.respuesta-!!b.respuesta);
+ if(q.length)V.append(el('section',{className:'esp'},el('h2',{},'Te espera'),el('div',{className:'q'},...q.map(r=>card(r,1)))));
+ const g=el('div',{className:'cols'});for(const k of['nueva','marcha','despues','hecha']){const l=f.filter(r=>r.estado===k||(k==='hecha'&&r.estado==='descartada'));g.append(el('div',{},el('h2',{},E[k]+' ('+l.length+')'),...l.slice(0,k==='hecha'?15:99).map(r=>card(r)),l.length?null:el('p',{className:'m'},'Nada por ahora')))}
+ V.append(el('section',{},g))}
+$('b1').onclick=()=>m('t');$('b2').onclick=()=>m('a');function m(x){modo=x;$('b1').setAttribute('aria-pressed',x==='t');$('b2').setAttribute('aria-pressed',x==='a');pinta()}
+$('area').onchange=$('busca').oninput=pinta;
+$('nuevo').onsubmit=async e=>{e.preventDefault();const t=$('txt').value.trim(),b=e.submitter||e.target.querySelector('button');if(!t||!db)return;b.disabled=true;const n=new Date().toISOString();try{await db.doc('fichas/n'+Date.now().toString(36)).set({titulo:t.length>70?t.slice(0,67)+'…':t,cita:t,estado:'nueva',area:'',origen:'tablero',creado:n,actualizado:n});$('txt').value=''}catch{say('No se ha podido apuntar. Vuelve a intentarlo.')}b.disabled=false};
+document.querySelector('h1').textContent=document.title||'Buzón';
+const h=self.claude?.hot;h?.snapshot?.(()=>({dr,txt:$('txt').value,modo}));const ini=d=>{Object.assign(dr,d?.dr);$('txt').value=d?.txt||'';if(d?.modo)m(d.modo)};h?.ready?h.ready(ini):ini(h?.data);
+const to=setTimeout(()=>say('El tablero tarda en responder. Recarga la página si sigue así.'),10000);
+db=await self.claude?.use?.('db');if(!db){clearTimeout(to);say('Abre esta página en claude.ai con tu sesión iniciada para ver el tablero.')}
+else db.collection('fichas').onSnapshot(s=>{clearTimeout(to);rows=s.docs.map(d=>({...d.data(),id:d.id}));pinta()},()=>{clearTimeout(to);say('No se ha podido leer el tablero.')});
+}</script></body></html>

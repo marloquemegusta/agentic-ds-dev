@@ -25,6 +25,7 @@ if (-not (Test-Path -LiteralPath $configPath)) {
         hostTests = @()
         scenarioDirectory = 'scenarios'
         romUploadName = 'game.nds'
+        inbox = [ordered]@{ board = ''; url = ''; mainBranch = 'main'; blocked = @() }
     }
     # UTF-8 without BOM so any JSON reader accepts it.
     [IO.File]::WriteAllText($configPath, ($config | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding($false)))
@@ -45,3 +46,5 @@ if (Test-Path -LiteralPath $starter) {
 }
 Write-Output "DS_SCAFFOLD=READY project=$root starter_files=$copied"
 Write-Output 'NEXT=Ask product questions; draft project documents and wait for approval before writing them.'
+$inbox = ([IO.File]::ReadAllText($configPath, [Text.Encoding]::UTF8) | ConvertFrom-Json).inbox
+if (-not $inbox.board) { Write-Output "INBOX=EMPTY first create the project's inbox board (see $skillRoot\buzon\SKILL.md, section 'Crear el tablero')" }

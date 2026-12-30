@@ -1,5 +1,5 @@
 # El proyecto DS y su tablero de buzon.
-#   proyecto.ps1 [-Proyecto <ruta>]        datos del proyecto (0 con tablero, 1 SIN TABLERO, 2 sin proyecto)
+#   proyecto.ps1 [-Proyecto <ruta>]        datos del proyecto (0 con tablero, 1 SIN GIT o SIN TABLERO, 2 sin proyecto)
 #   proyecto.ps1 -Lista                    proyectos con tablero registrados en esta maquina
 #   proyecto.ps1 -Tablero <slug> -Url <https://...> [-Rama <rama>] [-Cambia]
 #                                          escribe inbox en project.json de la copia principal y lo commitea
@@ -135,6 +135,11 @@ try {
     "proyecto: $($b.Titulo)"
     "carpeta: $($b.Carpeta)"
     "rama principal: $($b.Base)"
+    if (-not $b.Git) {
+        'SIN GIT'
+        "Antes del tablero hay que adoptar el proyecto: seccion 'Crear el tablero' de $PSScriptRoot\SKILL.md"
+        exit 1
+    }
     if (-not $b.Board) {
         'SIN TABLERO'
         "Crealo antes de nada: seccion 'Crear el tablero' de $PSScriptRoot\SKILL.md"

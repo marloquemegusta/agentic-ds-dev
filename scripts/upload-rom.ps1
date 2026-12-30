@@ -171,7 +171,7 @@ if ($puc -and -not $SkipPreUploadCheck -and @($puc.command).Count -gt 0 -and ("$
 $romItem = Get-Item -LiteralPath $rom
 $localSize = $romItem.Length
 $romAge = [int]((Get-Date) - $romItem.LastWriteTime).TotalMinutes
-if ($info -and (Test-Path -LiteralPath $infoPath)) {
+if (Test-Path -LiteralPath $infoPath) {
     $info = Get-Content -Raw -Encoding UTF8 -LiteralPath $infoPath | ConvertFrom-Json
     $sha2 = (Get-FileHash -LiteralPath $rom -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($sha2 -ne "$($info.romSha256)".ToLowerInvariant()) { Stop-Ds "ROM_UNKNOWN: $rom no coincide con la ROM registrada por build-project.ps1 tras el chequeo previo. Recompila antes de subir." }

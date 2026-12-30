@@ -108,6 +108,61 @@ if ($variant -ne 'default') {
     Write-Warning "ROM de variante '$variant' (perf/debug), no la de produccion: avisa al usuario de que es esa."
 }
 
+# Recibo de encendido (project.json "bootReceipt"): obligatorio para el juego completo (-FullRom) y para las variantes
+# listadas en bootReceipt.scenarios (por buildinfo o por el "contract" de <rom>.partial.json). No hay parametro para saltarlo.
+function Test-DsReceiptRequired {
+    if (-not $config.bootReceipt) { return $false }
+    return ($FullRom -or [bool](Get-DsReceiptScenario))
+}
+
+# Escenario declarado para esta ROM en bootReceipt.scenarios: por variante o, sin buildinfo o renombrada, por el
+# contrato de su marca de ROM parcial. '' si no hay. Marca ilegible: la trata la guarda de tamano.
+function Get-DsReceiptScenario {
+    $names = @("$variant")
+    try {
+        $contract = "$((Get-Content -Raw -Encoding UTF8 -LiteralPath "$rom.partial.json" -ErrorAction Stop | ConvertFrom-Json).contract)"
+        $names += ($contract -split '[\\/]')[-1] -replace '\.txt$', ''
+    } catch { }
+    foreach ($n in $names) {
+        $p = @($config.bootReceipt.scenarios.PSObject.Properties | Where-Object { $_.Name -eq $n })
+        if ($p.Count) { return "$($p[0].Value)" }
+    }
+    return ''
+}
+
+$receipt = $null
+# Corta con Stop-Ds si <rom>.encendido.json no vale para los bytes actuales de la ROM; si vale, lo deja en $script:receipt.
+function Assert-DsBootReceipt {
+    $path = "$rom.encendido.json"
+    $how = "Obtenlo ejecutando en la carpeta $projectFull este comando:`n  $($config.bootReceipt.command) `"$rom`""
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+        Stop-Ds "BOOT_RECEIPT_MISSING: esta ROM no tiene recibo de encendido ($path): no consta que arranque. No se sube.`n$how"
+    }
+    try { $r = Get-Content -Raw -Encoding UTF8 -LiteralPath $path | ConvertFrom-Json } catch { $r = $null }
+    if (-not $r -or -not $r.romSha256) {
+        Stop-Ds "BOOT_RECEIPT_INVALID: el recibo de encendido ($path) no se puede leer o no lleva romSha256. No se sube.`n$how"
+    }
+    if ("$($r.resultado)" -cne 'PASS') {
+        Stop-Ds "BOOT_RECEIPT_INVALID: la prueba de encendido de esta ROM no paso (resultado='$($r.resultado)' en $path). No se sube: arregla el fallo y repitela.`n$how"
+    }
+    if ((Get-FileHash -LiteralPath $rom -Algorithm SHA256).Hash.ToLowerInvariant() -ne "$($r.romSha256)".ToLowerInvariant()) {
+        Stop-Ds "BOOT_RECEIPT_MISMATCH: el recibo de encendido es de otra ROM (la ROM cambio despues de probarla). No se sube.`n$how"
+    }
+    # La prueba tiene que ser la vigente: mismo escenario declarado y mismo contenido.
+    $declared = Get-DsReceiptScenario
+    if ($declared) {
+        $file = Join-Path $projectFull $declared
+        $now = if (Test-Path -LiteralPath $file -PathType Leaf) { (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash } else { '' }
+        if ("$($r.escenario)" -ne $declared -or -not $now -or "$($r.escenarioSha256)" -ne $now) {
+            Stop-Ds "BOOT_RECEIPT_OUTDATED: la prueba de encendido ($declared) cambio despues de este recibo. No se sube: repitela.`n$how"
+        }
+    }
+    $script:receipt = $r
+}
+
+if (Test-DsReceiptRequired) { Assert-DsBootReceipt }
+elseif ($FullRom -and -not $config.bootReceipt) { Write-Warning 'NO_BOOT_RECEIPT: el proyecto no declara "bootReceipt" en project.json; el juego completo se sube sin recibo de encendido.' }
+
 # Chequeo previo del proyecto, tras sha/stale (project.json "preUploadCheck": {command:[...], when:"fullRom"|"always"}), tambien en -DryRun.
 $puc = $config.preUploadCheck
 if ($puc -and -not $SkipPreUploadCheck -and @($puc.command).Count -gt 0 -and ("$($puc.when)" -eq 'always' -or ("$($puc.when)" -eq 'fullRom' -and $FullRom))) {
@@ -135,7 +190,10 @@ if ($info -and (Test-Path -LiteralPath $infoPath)) {
     $info = Get-Content -Raw -LiteralPath $infoPath | ConvertFrom-Json
     $sha2 = (Get-FileHash -LiteralPath $rom -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($sha2 -ne "$($info.romSha256)".ToLowerInvariant()) { Stop-Ds "ROM_UNKNOWN: $rom no coincide con la ROM registrada por build-project.ps1 tras el chequeo previo. Recompila antes de subir." }
+    $variant = "$($info.variant)"
 }
+# Otra vez: el chequeo previo pudo cambiar la ROM.
+if (Test-DsReceiptRequired) { Assert-DsBootReceipt }
 
 # Conexion previa (tambien en -DryRun), antes de la prueba de arranque larga: TCP con timeout de 10 s, sin reintentos.
 # Sin -HostName, si falla se escanea la /24 de cada IPv4 local (<=10 s) por si la DS cambio de IP (DHCP).
@@ -171,10 +229,12 @@ if ($SkipBootCheck) {
     if ($BootScenario) { $bcList = @($BootScenario | ForEach-Object { "$_".Split(',') } | Where-Object { $_ }) }
     elseif ($info -and @($info.bootScenarios | Where-Object { $_ }).Count -gt 0) { $bcList = @($info.bootScenarios | Where-Object { $_ }) }
     elseif ($variant -eq 'default' -and $config.bootCheck -and $config.bootCheck.scenario) { $bcList = @("$($config.bootCheck.scenario)") }
-    if ($bcList.Count -eq 0 -and $variant -ne 'default') {
+    if ($bcList.Count -eq 0 -and $variant -ne 'default' -and -not $receipt) {
         Stop-Ds 'BOOT_CHECK_FAILED: mini ROM sin escenario de arranque: pasa -BootScenario'
     }
-    if ($bcList.Count -eq 0) {
+    if ($bcList.Count -eq 0 -and $receipt) {
+        Write-Output "BOOT_CHECK_OK cubierto por el recibo de encendido ($($receipt.escenario))"
+    } elseif ($bcList.Count -eq 0) {
         Write-Output 'NO_BOOT_CHECK: el proyecto no declara "bootCheck" en project.json; la ROM no se ha probado antes de subir.'
     } else {
         $bcStamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -197,6 +257,12 @@ if ($SkipBootCheck) {
         $shotList = if ($allShots.Count) { ($allShots | Select-Object -First 8) -join '; ' } else { '(sin capturas)' }
         Write-Output "BOOT_CHECK_OK scenarios=$bcNames capturas: $shotList"
     }
+}
+
+# Justo antes de transferir (la prueba de arranque tarda minutos).
+if (Test-DsReceiptRequired) {
+    Assert-DsBootReceipt
+    Write-Output "BOOT_RECEIPT_OK escenario=$($receipt.escenario) variante=$($receipt.variante) buildTag=$($receipt.buildTag) fecha=$($receipt.fecha) recibo=$rom.encendido.json"
 }
 
 if ($DryRun) {

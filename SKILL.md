@@ -69,6 +69,7 @@ The first WSL call can cost ~30 s (cold start); the scripts keep WSL warm after 
 | `scenarioDirectory` | Where `run-scenarios.ps1` looks (default `scenarios`) |
 | `bootCheck` | `{scenario}`: smoke scenario (path relative to project) that `upload-rom.ps1` runs on the exact ROM before any FTP; fail = `BOOT_CHECK_FAILED`, no upload. No field = `NO_BOOT_CHECK` warning |
 | `preUploadCheck` | `{command:[...], when:"fullRom"\|"always"}`: lo ejecuta `upload-rom.ps1` (cwd = proyecto, también en `-DryRun`) antes de transferir, tras sha/stale y con `--rom <ruta absoluta de la ROM>` añadido al final del comando; salida ≠ 0 = `PRE_UPLOAD_CHECK_FAILED`. Si recompila la ROM, se relee tamaño y buildinfo y se vuelve a comprobar el sha. `-SkipPreUploadCheck` solo si el usuario lo pide |
+| `bootReceipt` | `{command, scenarios:{variante: escenario}}`: `upload-rom.ps1` exige el recibo `<rom>.encendido.json` (`resultado` PASS, `romSha256` de esa ROM y `escenario`/`escenarioSha256` vigentes si está declarado) con `-FullRom` o si la variante (o el `contract` de `<rom>.partial.json`) está en `scenarios`; se obtiene con `<command> "<rom>"` en la carpeta del proyecto. Ningún parámetro lo salta |
 | `uploadInstructions` | Texto que `upload-rom.ps1` imprime tal cual tras una subida correcta bajo `CÓMO PROBARLA:`; cópialo, no lo redactes |
 | `romUploadName` | Remote file name on the SD card; do not override it unless asked |
 | `icon` | Optional banner icon |
@@ -184,6 +185,7 @@ about audio, timing or hardware. Hardware-only crashes: the `ds_crash` log on th
   learned `config/ftp.local.json`, the project's `romUploadName`, an optional gitignored `.ds-game-dev/ftp.local.json`,
   then parameters.
 - Boot check: with `bootCheck` declared, upload (also `-DryRun`) runs that scenario on the ROM first; `-SkipBootCheck` only if the user asks. Default upload cap is 1200 s (`-MaxTimeSeconds`).
+- Boot receipt (`bootReceipt`): full game (`-FullRom`) and listed variants need a valid `<rom>.encendido.json`, checked also in `-DryRun`; `BOOT_RECEIPT_MISSING|MISMATCH|OUTDATED|INVALID` print the command that produces it. Run it; never write the file by hand.
 - Mini/partial ROMs: `build-partial-rom.ps1` (and `build-project.ps1 -BootScenario`) store `bootScenarios` in that ROM's buildinfo; the boot check runs those instead of `bootCheck`. `upload-rom.ps1 -BootScenario <path>` overrides both. A non-default ROM with none of them is `BOOT_CHECK_FAILED` (mini ROM sin escenario de arranque).
 - `build-project.ps1` writes `include/build_tag.h` (`#define BUILD_TAG "branch@commit7"`, `*` = uncommitted source/include) and `gitBranch/gitCommit/buildTag` in buildinfo; the game can show it on screen. Report `buildTag` to the user.
 - Report remote file, size, branch, commit and variant from `FTP_UPLOAD_RESULT`,

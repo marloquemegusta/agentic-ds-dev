@@ -48,20 +48,20 @@ Un tablero por proyecto: no se crea un segundo ni se comparte con nadie.
 
 ## Ficha
 
-`titulo` (producto, sin jerga) · `cita` (palabras literales del usuario) · `estado` · `area` (por ejemplo Juego, Arte, Herramientas, Difusión…) · `padre` (id, o vacío) · `resumen` (1-2 frases: cómo está hoy) · `pregunta` + `opciones[]` (solo si espera al usuario) · `respuesta`/`respondido` (los escribe el tablero) · `sesion` (`local_…`) · `rama` · `base` · `enlaces[{t,u}]` (solo https) · `creado`, `actualizado` (ISO).
+`titulo` (producto, sin jerga) · `cita` (palabras literales del usuario) · `estado` · `area` (por ejemplo Juego, Arte, Herramientas, Difusión…) · `padre` (id, o vacío) · `resumen` (1-2 frases: cómo está hoy) · `pregunta` + `opciones[]` (solo si espera al usuario) · `respuesta`/`respondido` (los escribe el tablero) · `sesion` (`local_…`) · `relevo` (sesión que está tomando el relevo) · `tarjeta` (`task_id` y día de la que espera un toque) · `rama` · `base` · `enlaces[{t,u}]` (solo https) · `creado`, `actualizado` (ISO).
 
 Estados: `nueva` → `marcha` → `espera` (falta una respuesta) o `consola` (falta que lo pruebe en la DS) → `hecha`. Aparte: `despues`, `descartada`. Al recoger una `respuesta` se actúa, se borra junto con `pregunta` y `opciones` y se cambia el estado.
 
 ## Al abrir
 
-1. `db_list` de `fichas`. Recoge primero las `respuesta` pendientes y las `nueva` con `cita`.
+1. `db_list` de `fichas`. Recoge primero las `respuesta` pendientes y abre las `nueva` con `cita` que ya puedan empezar («Cuándo deja abrir la app»).
 2. Separa lo que pide en encargos: uno por resultado que el usuario pueda ver o probar. **Ficha antes que acción**, con su cita. Si ya existe, se amplía; si es parte de otra, `padre`.
 3. Reparte (abajo). La confianza de la app en la carpeta se comprueba ahora, no cuando corra prisa: si no ha tocado abrir ninguna hija, ninguna ficha tiene `sesion` y `list_sessions` no enseña ninguna sesión del proyecto en copia propia, se abre una titulada `PRUEBA` con el brief «Contesta «lista» y no hagas nada más»; el brief de la primera hija de verdad incluye retirar esa copia («Disco»). Si alguna no arranca («trust this repository»), «Si una hija parece esperar al usuario».
 4. Contesta corto: qué se ha apuntado, qué arranca ya, y como mucho una pregunta. Enlaza el tablero.
 
 ## Repartir
 
-**Un encargo aceptado llega hasta el final sin pedir «sigue» ni permiso para continuar.** Autoriza todas las hijas y relevos que necesite, no empezar algo que el usuario no haya pedido (una ficha sin `cita` se le ofrece). En cada turno, lo abra quien lo abra, se mira el tablero y se da el paso siguiente de lo encargado. Solo se para por una decisión de producto o uno de los síes de «Relevo, unión y cierre», y mientras llega avanza lo que no dependa de ella.
+**Un encargo aceptado llega hasta el final sin pedir «sigue» ni permiso para continuar.** Autoriza todas las hijas y relevos que necesite, no empezar algo que el usuario no haya pedido (una ficha sin `cita` se le ofrece). En cada turno, lo abra quien lo abra, se mira el tablero y se da el paso siguiente de lo encargado; si lo abre el usuario, antes de contestar o ponerse con otra cosa se abre lo que esperaba sesión («Cuándo deja abrir la app»). Solo se para por una decisión de producto o uno de los síes de «Relevo, unión y cierre», y mientras llega avanza lo que no dependa de ella.
 
 - **Se contesta aquí:** consultas y lecturas cortas (ayudante `lector`). Ficha solo si deja algo pendiente.
 - **Hija:** toda obra. Una hija, una entrega visible. Otro tema es otra hija, aunque la primera siga abierta. Dos hijas no tocan los mismos archivos a la vez: la segunda espera como `nueva`, se dice en su `resumen` y, en cuanto acabe la primera, se abre desde la rama de esta (o desde la de la versión, si ya está unida).
@@ -73,11 +73,9 @@ Estados: `nueva` → `marcha` → `espera` (falta una respuesta) o `consola` (fa
 
 Antes de cada una, y antes de pedir un sí, se relee entero `~/.claude/skills/buzon/SKILL.md`: pudo cambiar con el buzón ya abierto. El brief sale de esa plantilla, no de memoria, y no añade nada que mande a la hija hablar con el usuario.
 
-`start_session` con `initiation: "user_asked"`, `context: "fresh"`, `use_worktree: true`, `source_branch: <la rama de la ficha si ya tiene; si esperaba a otra, la que dice «Repartir»; si no, la de la versión o la principal>` y `model: "opus"`. Si la ficha ya tenía una copia, el brief da su ruta para recoger lo que quedara sin guardar. `cwd` solo si el buzón se abrió fuera de la carpeta del proyecto; si la app lo rechaza (con Remote Control, falla), `change_directory`, que surte efecto al acabar el turno: es un problema y se le cuenta al usuario, porque las hijas no arrancan hasta su siguiente mensaje.
+`start_session` con `initiation: "user_asked"`, `context: "fresh"`, `use_worktree: true`, `source_branch: <la rama de la ficha si ya tiene; si esperaba a otra, la que dice «Repartir»; si no, la de la versión o la principal>` y `model: "opus"`. Si la ficha ya tenía una copia, el brief da su ruta para recoger lo que quedara sin guardar. `cwd` solo si el buzón se abrió fuera de la carpeta del proyecto. Con Remote Control falla: entonces `use_worktree: false`, sin `source_branch`, y el brief cambia la comprobación de copia propia por «crea tu copia con `git -C <proyecto> worktree add <ruta> -b <rama> <rama de partida>` y trabaja solo en ella».
 
-**Se intenta siempre**, también en un turno `<side-sessions-event>`: solo es imposible si la app lo acaba de rechazar (suele hacerlo en los turnos que abre el mensaje de otra sesión o un evento automático). Entonces no se busca otra vía (ni otra herramienta, ni la nube, ni la línea de comandos, ni una tarea programada): en un relevo, sigue la hija que estaba; si no, la ficha queda `nueva`. Se reintenta en cada turno siguiente.
-
-Toda ruta, ROM o rama del brief se comprueba antes de enviarlo. Después de abrir, `list_sessions {"linked": true}`: viva y en su copia. Si no, se dice en ese momento. Se apuntan `sesion`, `rama` y `base` (la rama a la que se unirá) en la ficha; en un relevo lo hace la nueva («Relevo»).
+Toda ruta, ROM o rama del brief se comprueba antes de enviarlo. Después de abrir, `list_sessions {"linked": true}`: viva y en su copia (con `use_worktree: false`, cuando diga que la ha creado). Si no, se dice en ese momento. Se apuntan `sesion`, `rama` y `base` (la rama a la que se unirá) en la ficha; en un relevo, solo `relevo`. Si arrancó por tarjeta, lo apunta ella.
 
 ```
 Tarea: <una frase>. Ficha <id> del tablero <tablero> (colección fichas).
@@ -94,8 +92,20 @@ Guardado: commit por rutas de cada tanda en tu rama; súbela solo si el AGENTS.m
 Enseñar: solo imágenes de la ROM real; si es una maqueta, la palabra MAQUETA va en la imagen.
 Temporales: en tu scratchpad; nada generado que pase de 500 MB sin borrarlo al acabar.
 Al terminar: ficha al día (estado, resumen, enlaces), temporales borrados y un último mensaje en tu propia sesión con rama, commit, qué encontró cada ronda de revisión, qué cambió y qué falta. Le llega solo a la madre: no uses `SendMessage`, que le quita el turno en que puede abrir la siguiente.
-Si tu contexto se resume dos veces, guarda, escribe en la ficha hechos, pendientes, siguiente paso y «PIDE RELEVO», y SIGUE trabajando: la madre lo ve ahí. Solo paras cuando te confirme que la nueva ha tomado el relevo: guarda, manda a la nueva tu último commit con `SendMessage` y no escribas más.
+Si tu contexto se resume dos veces, guarda, escribe en la ficha hechos, pendientes, siguiente paso y «PIDE RELEVO», y SIGUE trabajando: la madre lo ve ahí. Solo paras cuando te confirme que la nueva ha tomado el relevo: guarda, pon al día la ficha, manda a la nueva tu último commit con `SendMessage` y no escribas más.
 ```
+
+### Cuándo deja abrir la app
+
+Con Remote Control, solo en un turno que empieza con un mensaje del usuario: no en los que abre otra sesión o un evento, ni con un mensaje suyo que entra a mitad de otro turno. `SendMessage` a una sesión ya abierta funciona siempre.
+
+- **Turno del usuario.** Lo primero, abrir lo pendiente: los «PIDE RELEVO» sin `relevo` vivo y las `nueva` con `cita` que ya puedan empezar. Si la ficha tiene `tarjeta`, antes `dismiss_task`: si la retira, se borra el campo y se abre. Si no, puede estar arrancando: en ese turno no se abre otra; en el siguiente, solo si ni la ficha ni `list_sessions` enseñan que arrancó, borrando antes el campo.
+- **Cualquier otro turno.** Las fichas con `tarjeta` ya están servidas: no se tocan. Con las demás pendientes se intenta una vez en todo el turno y, si la app lo rechaza, cada una recibe su tarjeta: el mismo `start_session` con `initiation: "own_initiative"` y el brief completo, y su `task_id` y el día en `tarjeta`. Se le dice al usuario en una línea que la arranca con un toque o escribiendo aquí; si la app tampoco admite la tarjeta, que escriba aquí para que empiece. En un relevo, mientras, la vieja sigue («Relevo», 3).
+- La tarjeta que ya no hace falta o cuyo encargo cambia se retira con `dismiss_task` y se borra el campo; si no se deja, su sesión ya existe y se le escribe a ella.
+
+El brief de una tarjeta empieza así: «Antes de nada, lee la ficha. Si no tiene `tarjeta` o ya no está <en `nueva` | en `marcha` con «PIDE RELEVO», `sesion` <la vieja> y sin otro `relevo` vivo>, para, titúlate `RELEVADA` y dilo: ese encargo ya no es tuyo. Si sigue así, en una sola escritura con `ifVersion` borra `tarjeta` y pon <`sesion`, `rama`, `base` <base> y `estado: marcha` | `relevo`> con tus datos (`get_session` con `self`); si choca, vuelve a leer y a comprobar».
+
+El límite no se rodea: ni apagando Remote Control, ni con la nube, la línea de comandos o una tarea programada, ni con sesiones abiertas de antemano para guardarles trabajo.
 
 ## Si una hija parece esperar al usuario
 
@@ -108,11 +118,11 @@ Si tu contexto se resume dos veces, guarda, escribe en la ficha hechos, pendient
 ## Relevo, unión y cierre
 
 - **Relevo:** nunca dos escribiendo en lo mismo, ni nadie parado esperando.
-  1. Hija nueva con `source_branch` = la rama de la vieja y lo escrito en la ficha. Su brief añade: «Relevas a <sesión vieja>: lee, pero no escribas hasta recibir su último commit; entonces tráelo a tu rama, pon en la ficha tu `sesion` (`get_session` con `self`) y tu `rama`, quita «PIDE RELEVO» y sigue». La ficha no se toca hasta entonces, y no se abre otro relevo mientras haya uno en curso.
+  1. Hija nueva con `source_branch` = la rama de la vieja y lo escrito en la ficha. Su brief añade: «Relevas a <sesión vieja>: lee, di que estás lista y acaba el turno; no escribas obra hasta recibir su último commit. Entonces tráelo a tu rama, relee la ficha, pon en ella tu `sesion` (`get_session` con `self`) y tu `rama`, borra `relevo` y «PIDE RELEVO» y sigue». Hasta entonces en la ficha solo cambian `relevo` y `tarjeta`, y no se abre otro relevo mientras `relevo` tenga una sesión viva.
   2. Cuando está viva y en su copia, mensaje a la vieja: «<sesión nueva> ha tomado el relevo». Cuando la vieja para, se titula `RELEVADA`; su copia la retira quien una la rama nueva («Disco»).
-  3. Si la app rechaza abrirla y la vieja se ha parado, mensaje a la vieja: «todavía no hay relevo: lee tu ficha y sigue». También si dice que se queda sin contexto: la app se lo resume y puede continuar.
-  4. Si la vieja falla o no manda su commit, se comprueba que está parada (si no, `stop_session`) y el buzón da a la nueva el último commit y la ruta de la copia vieja, para que recoja lo que quedara sin guardar. Si tampoco se pudo abrir la nueva, la ficha vuelve a `nueva` con su `rama` y su `base`, se le cuenta al usuario como problema y se reintenta.
-- **Relevo del buzón:** a la segunda compactación deja el tablero al día, recomienda «abre una sesión nueva y escribe buzón» y sigue con sus hijas hasta que acaben; el nuevo no las toca.
+  3. Si la app rechaza abrirla, tarjeta («Cuándo deja abrir la app»); y si la vieja se ha parado, mensaje a la vieja: «todavía no hay relevo: lee tu ficha y sigue». También si dice que se queda sin contexto: la app se lo resume y puede continuar.
+  4. Si la vieja falla o no manda su commit, se comprueba que está parada (si no, `stop_session`) y el buzón da a la nueva el último commit y la ruta de la copia vieja, para que recoja lo que quedara sin guardar. Si tampoco se pudo abrir la nueva, la ficha vuelve a `nueva` con su `rama` y su `base`, sin `relevo` ni «PIDE RELEVO», y se le cuenta al usuario como problema. Su tarjeta de relevo, si la hay, se retira y se deja otra con este encargo.
+- **Relevo del buzón:** a la segunda compactación retira sus tarjetas de fichas `nueva`, deja el tablero al día, recomienda «abre una sesión nueva y escribe buzón» y sigue con sus hijas hasta que acaben; el nuevo no toca ni las hijas ni los relevos de otro buzón (`startedBy` en `list_sessions`) mientras ese no esté archivado y haya tenido actividad en los últimos 3 días.
 - **Unión:** una sola hija integradora por versión. Une las ramas de una en una en la rama de la versión, siempre con `git merge --no-ff` (sin él, `comprueba.ps1` no puede confirmar la unión), y tras cada una compila y pasa la prueba de encendido (la que diga el AGENTS.md del proyecto; como mínimo su `bootCheck`). Si choca o falla, deshace esa unión y devuelve la ficha a `marcha` con el motivo; no la arregla ella. Cada unión comprobada la remata retirando la copia de esa rama («Disco»).
 - **Hecha** exige tres cosas: al menos dos rondas de revisión, la última sin fallos reales; `comprueba.ps1 -Rama <rama> -Base <base>` responde SI (si la rama ya se borró tras unirla, vale el SI que dio antes de borrarla, apuntado en el `resumen` de la ficha); y, si toca al juego, el usuario la ha jugado en la DS. Mientras solo falte esto último, `consola`.
 - **Piden siempre el sí del usuario, y se lo pide el buzón:** unir a `<rama principal>`, subir a la DS, borrar algo que no esté guardado en git, publicar (crear el tablero privado del proyecto no cuenta). Cada sí vale para eso mismo y una sola vez. Se pide cuando está listo, junto con lo que él tenga que preparar (guardar la partida, abrir el FTP de la consola). Si ya lo dio al encargarlo («prepárala y súbela»), no se repite: solo se le pide la preparación. El de borrar, en cambio, solo vale si antes se le ha dicho qué se pierde. A la hija se le pasa citado tal cual y con todo listo, no en el brief inicial.
@@ -125,7 +135,7 @@ Nadie deja basura: quien genera, borra. `disco.ps1` informa (`-Todos` mira todos
 
 Lo lanza la tarea programada `buzon-repaso-diario`. No abre sesiones, no une y no pregunta por chat: deja los tableros en orden. Recorre `proyecto.ps1 -Lista`, un tablero por proyecto, y hace los pasos 1 a 5 en cada uno; `disco.ps1 -Todos -Limpia` se ejecuta una sola vez. Como mucho tres preguntas nuevas al día en total.
 
-1. Cruza fichas con sesiones (`list_sessions`) y ramas (`git worktree list`, `comprueba.ps1 -Proyecto <carpeta> -Rama <rama> -Base <base>` por cada ficha con rama sin borrar). Sesión u obra sin ficha (salvo las `RELEVADA` y la `PRUEBA`): se crea. Ficha en `marcha` sin sesión viva ni cambios en 3 días: con `cita`, vuelve a `nueva` conservando `rama` y `base`, con el siguiente paso en el `resumen`, y el próximo buzón la continúa; sin `cita`, pasa a `espera` con «esto no lo tenías pedido: ¿lo sigo, lo guardo para después o lo borro?».
+1. Cruza fichas con sesiones (`list_sessions`) y ramas (`git worktree list`, `comprueba.ps1 -Proyecto <carpeta> -Rama <rama> -Base <base>` por cada ficha con rama sin borrar). Sesión u obra sin ficha (salvo las `RELEVADA` y la `PRUEBA`): se crea. Una `tarjeta` de más de 7 días ha caducado: se borra el campo. Ficha en `marcha` sin sesión viva ni cambios en 3 días: se borran `relevo`, «PIDE RELEVO» y `tarjeta` (esta, retirándola con `dismiss_task` si se deja); con `cita`, vuelve a `nueva` conservando `rama` y `base`, con el siguiente paso en el `resumen`, y el próximo buzón la continúa; sin `cita`, pasa a `espera` con «esto no lo tenías pedido: ¿lo sigo, lo guardo para después o lo borro?».
 2. Ordena el árbol: hija con entrega propia pasa a colgar del tema, no de otra hija; padre con todo hecho pasa a `hecha` si cumple; duplicadas se funden conservando las citas.
 3. `consola` desde hace más de 3 días: «¿llegaste a probar X?», con opciones Sí, va bien / Sí, y falla / Todavía no.
 4. Disco: lo MIRAR de más de 1 GB se investiga y, si hay que decidir, una ficha con pregunta.

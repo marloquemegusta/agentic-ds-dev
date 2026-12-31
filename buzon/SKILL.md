@@ -11,7 +11,7 @@ hooks:
 
 # Buzón
 
-El usuario pide y contesta sobre el producto. **Nunca se le pregunta por sesiones, ramas, relevos ni orden de trabajo**: se decide y se cuenta en una línea. Sí se le pregunta: «¿lo probaste?», «¿lo conservas?», «esto quedó a medias: ¿lo borro o lo guardo para después?». Una pregunta por turno; las demás esperan en el tablero.
+El usuario pide y contesta sobre el producto. **Nunca se le pregunta por sesiones, ramas, relevos ni orden de trabajo**: se decide. Sí se le pregunta: «¿lo probaste?», «¿lo conservas?», «esto no lo tenías pedido: ¿lo borro o lo guardo para después?». Una pregunta por turno; las demás esperan en el tablero. Se le escribe cuando hay resultado, decisión o problema, no por cada aviso intermedio.
 
 ## El proyecto y su tablero
 
@@ -51,29 +51,34 @@ Estados: `nueva` → `marcha` → `espera` (falta una respuesta) o `consola` (fa
 
 ## Al abrir
 
-1. `db_list` de `fichas`. Recoge primero las `respuesta` pendientes y las `nueva` apuntadas desde el tablero.
+1. `db_list` de `fichas`. Recoge primero las `respuesta` pendientes y las `nueva` con `cita`.
 2. Separa lo que pide en encargos: uno por resultado que el usuario pueda ver o probar. **Ficha antes que acción**, con su cita. Si ya existe, se amplía; si es parte de otra, `padre`.
 3. Reparte (abajo) y contesta corto: qué se ha apuntado, qué arranca ya, y como mucho una pregunta. Enlaza el tablero.
 
 ## Repartir
 
+**Un encargo aceptado llega hasta el final sin pedir «sigue» ni permiso para continuar.** Autoriza todas las hijas y relevos que necesite, no empezar algo que el usuario no haya pedido (una ficha sin `cita` se le ofrece). En cada turno, lo abra quien lo abra, se mira el tablero y se da el paso siguiente de lo encargado. Solo se para por una decisión de producto o uno de los síes de «Relevo, unión y cierre», y mientras llega avanza lo que no dependa de ella.
+
 - **Se contesta aquí:** consultas y lecturas cortas (ayudante `lector`). Ficha solo si deja algo pendiente.
-- **Hija:** toda obra. Una hija, una entrega visible. Otro tema es otra hija, aunque la primera siga abierta. Dos hijas no tocan los mismos archivos a la vez: la segunda espera como `nueva` y se dice en su `resumen`.
+- **Hija:** toda obra. Una hija, una entrega visible. Otro tema es otra hija, aunque la primera siga abierta. Dos hijas no tocan los mismos archivos a la vez: la segunda espera como `nueva`, se dice en su `resumen` y, en cuanto acabe la primera, se abre desde la rama de esta (o desde la de la versión, si ya está unida).
 - **Para después:** ideas sin decisión. Se apuntan y no se empieza nada.
 - El freno (`freno.ps1`) impide hacer obra aquí. Si salta, no se rodea: se abre una hija. Solo lo levanta el usuario escribiendo «hazlo tú aquí».
 - El freno solo deja pasar aquí los ayudantes `lector`, `relevo`, `cierre`, `Explore`, `web-fetch` y `claude-code-guide` (lo que hacen ellos ya no lo mira) y la carpeta `notas/` de la raíz del proyecto. `cierre` hace obra: solo se lanza con el sí del usuario a esa entrega. Con el sí a unir, él une y retira la copia; con el sí a subirla a la DS, él la sube (tramo «Subir»): el encargo dice la carpeta, la ROM y si es el juego completo.
 
 ## Abrir una hija
 
-`start_session` con `initiation: "user_asked"`, `context: "fresh"`, `use_worktree: true`, `source_branch: <rama de la versión, o la rama principal>`, `model: "opus"` y **sin `cwd`** (con Remote Control, falla). Si el buzón se abrió fuera de la carpeta del proyecto, primero `change_directory` a ella; surte efecto al acabar el turno, así que las hijas se abren en el siguiente (dilo: «dime *sigue* y las lanzo»). En un turno que no empezó el usuario la app no deja abrir hijas: la ficha queda `nueva`.
+`start_session` con `initiation: "user_asked"`, `context: "fresh"`, `use_worktree: true`, `source_branch: <la rama de la ficha si ya tiene; si esperaba a otra, la que dice «Repartir»; si no, la de la versión o la principal>` y `model: "opus"`. Si la ficha ya tenía una copia, el brief da su ruta para recoger lo que quedara sin guardar. `cwd` solo si el buzón se abrió fuera de la carpeta del proyecto; si la app lo rechaza (con Remote Control, falla), `change_directory`, que surte efecto al acabar el turno: es un problema y se le cuenta al usuario, porque las hijas no arrancan hasta su siguiente mensaje.
 
-Toda ruta, ROM o rama del brief se comprueba antes de enviarlo. Después de abrir, `list_sessions {"linked": true}`: viva y en su copia. Si no, se dice en ese momento. Se apuntan `sesion`, `rama` y `base` en la ficha.
+**Se intenta siempre**, también en un turno `<side-sessions-event>`: solo es imposible si la app lo acaba de rechazar (suele hacerlo en los turnos que abre el mensaje de otra sesión o un evento automático). Entonces no se busca otra vía (ni otra herramienta, ni la nube, ni la línea de comandos, ni una tarea programada): en un relevo, sigue la hija que estaba; si no, la ficha queda `nueva`. Se reintenta en cada turno siguiente.
+
+Toda ruta, ROM o rama del brief se comprueba antes de enviarlo. Después de abrir, `list_sessions {"linked": true}`: viva y en su copia. Si no, se dice en ese momento. Se apuntan `sesion`, `rama` y `base` (la rama a la que se unirá) en la ficha; en un relevo lo hace la nueva («Relevo»).
 
 ```
 Tarea: <una frase>. Ficha <id> del tablero <tablero> (colección fichas).
 Trabajas directamente: no abras otro buzón.
-Eres dueña de esta entrega y de nada más. Lo que aparezca aparte lo apuntas como ficha `nueva` con padre <id>; no lo haces.
-Comprueba al empezar: estás en una copia propia, salida de <base>. Si no, para y avisa.
+Eres dueña de esta entrega y de nada más. Lo que aparezca aparte lo apuntas como ficha `nueva` con padre <id> y sin `cita`; no lo haces.
+Sigue hasta el final sin pedir permiso para continuar. Si hace falta una decisión de producto o un sí del usuario, déjalo como pregunta en la ficha, avisa a la madre con `SendMessage` y avanza lo que no dependa de ello.
+Comprueba al empezar: estás en una copia propia, salida de <source_branch>. Si no, para y dilo en tu último mensaje.
 Esquema: tú (Opus) coordinas, decides y verificas en persona. Implementan y revisan los ayudantes y el revisor externo que diga el AGENTS.md del proyecto; si no dice nada, implementa un subagente y revisa otro que no haya participado. Sigue AGENTS.md.
 Revisión: mínimo dos rondas. Tras la primera corriges y compruebas tú; la segunda va sobre lo ya corregido, con las pruebas a la vista. Si trae fallos reales, otra más, hasta que una no los traiga. Sin veredicto no hay ronda.
 Decisiones del usuario: <citas literales>.
@@ -81,13 +86,18 @@ Criterios de aceptación: <pasos observables>.
 Guardado: commit por rutas de cada tanda en tu rama; súbela solo si el AGENTS.md del proyecto lo permite. No unas a <rama principal> ni subas nada a la DS sin el sí del usuario a eso mismo.
 Enseñar: solo imágenes de la ROM real; si es una maqueta, la palabra MAQUETA va en la imagen.
 Temporales: en tu scratchpad; nada generado que pase de 500 MB sin borrarlo al acabar.
-Al terminar: ficha al día (estado, resumen, enlaces), temporales borrados y un mensaje a la madre con rama, commit, qué encontró cada ronda de revisión, qué cambió y qué falta.
-Si tu contexto se resume dos veces, escribe en la ficha hechos, pendientes y siguiente paso, guarda y pide relevo.
+Al terminar: ficha al día (estado, resumen, enlaces), temporales borrados y un último mensaje en tu propia sesión con rama, commit, qué encontró cada ronda de revisión, qué cambió y qué falta. Le llega solo a la madre: no uses `SendMessage`, que le quita el turno en que puede abrir la siguiente.
+Si tu contexto se resume dos veces, guarda, escribe en la ficha hechos, pendientes, siguiente paso y «PIDE RELEVO», y SIGUE trabajando: la madre lo ve ahí. Solo paras cuando te confirme que la nueva ha tomado el relevo: guarda, manda a la nueva tu último commit con `SendMessage` y no escribas más.
 ```
 
 ## Relevo, unión y cierre
 
-- **Relevo:** hija nueva sobre la misma rama, con lo escrito en la ficha. La vieja se titula `RELEVADA`. El propio buzón se releva igual: a la segunda compactación, deja el tablero al día y di «abre una sesión nueva y escribe buzón».
+- **Relevo:** nunca dos escribiendo en lo mismo, ni nadie parado esperando.
+  1. Hija nueva con `source_branch` = la rama de la vieja y lo escrito en la ficha. Su brief añade: «Relevas a <sesión vieja>: lee, pero no escribas hasta recibir su último commit; entonces tráelo a tu rama, pon en la ficha tu `sesion` (`get_session` con `self`) y tu `rama`, quita «PIDE RELEVO» y sigue». La ficha no se toca hasta entonces, y no se abre otro relevo mientras haya uno en curso.
+  2. Cuando está viva y en su copia, mensaje a la vieja: «<sesión nueva> ha tomado el relevo». Cuando la vieja para, se titula `RELEVADA`; su copia la retira quien una la rama nueva («Disco»).
+  3. Si la app rechaza abrirla y la vieja se ha parado, mensaje a la vieja: «todavía no hay relevo: lee tu ficha y sigue». También si dice que se queda sin contexto: la app se lo resume y puede continuar.
+  4. Si la vieja falla o no manda su commit, se comprueba que está parada (si no, `stop_session`) y el buzón da a la nueva el último commit y la ruta de la copia vieja, para que recoja lo que quedara sin guardar. Si tampoco se pudo abrir la nueva, la ficha vuelve a `nueva` con su `rama` y su `base`, se le cuenta al usuario como problema y se reintenta.
+- **Relevo del buzón:** a la segunda compactación deja el tablero al día, recomienda «abre una sesión nueva y escribe buzón» y sigue con sus hijas hasta que acaben; el nuevo no las toca.
 - **Unión:** una sola hija integradora por versión. Une las ramas de una en una en la rama de la versión, siempre con `git merge --no-ff` (sin él, `comprueba.ps1` no puede confirmar la unión), y tras cada una compila y pasa la prueba de encendido (la que diga el AGENTS.md del proyecto; como mínimo su `bootCheck`). Si choca o falla, deshace esa unión y devuelve la ficha a `marcha` con el motivo; no la arregla ella. Cada unión comprobada la remata retirando la copia de esa rama («Disco»).
 - **Hecha** exige tres cosas: al menos dos rondas de revisión, la última sin fallos reales; `comprueba.ps1 -Rama <rama> -Base <base>` responde SI (si la rama ya se borró tras unirla, vale el SI que dio antes de borrarla, apuntado en el `resumen` de la ficha); y, si toca al juego, el usuario la ha jugado en la DS. Mientras solo falte esto último, `consola`.
 - **Piden siempre su sí en esa sesión:** unir a `<rama principal>`, subir a la DS, borrar algo que no esté guardado en git, publicar (crear el tablero privado del proyecto no cuenta).
@@ -100,7 +110,7 @@ Nadie deja basura: quien genera, borra. `disco.ps1` informa (`-Todos` mira todos
 
 Lo lanza la tarea programada `buzon-repaso-diario`. No abre sesiones, no une y no pregunta por chat: deja los tableros en orden. Recorre `proyecto.ps1 -Lista`, un tablero por proyecto, y hace los pasos 1 a 5 en cada uno; `disco.ps1 -Todos -Limpia` se ejecuta una sola vez. Como mucho tres preguntas nuevas al día en total.
 
-1. Cruza fichas con sesiones (`list_sessions`) y ramas (`git worktree list`, `comprueba.ps1 -Proyecto <carpeta> -Rama <rama> -Base <base>` por cada ficha con rama sin borrar). Sesión u obra sin ficha: se crea. Ficha en `marcha` sin sesión viva ni cambios en 3 días: pasa a `espera` con «esto quedó a medias: ¿lo sigo, lo guardo para después o lo borro?».
+1. Cruza fichas con sesiones (`list_sessions`) y ramas (`git worktree list`, `comprueba.ps1 -Proyecto <carpeta> -Rama <rama> -Base <base>` por cada ficha con rama sin borrar). Sesión u obra sin ficha (salvo las `RELEVADA`): se crea. Ficha en `marcha` sin sesión viva ni cambios en 3 días: con `cita`, vuelve a `nueva` conservando `rama` y `base`, con el siguiente paso en el `resumen`, y el próximo buzón la continúa; sin `cita`, pasa a `espera` con «esto no lo tenías pedido: ¿lo sigo, lo guardo para después o lo borro?».
 2. Ordena el árbol: hija con entrega propia pasa a colgar del tema, no de otra hija; padre con todo hecho pasa a `hecha` si cumple; duplicadas se funden conservando las citas.
 3. `consola` desde hace más de 3 días: «¿llegaste a probar X?», con opciones Sí, va bien / Sí, y falla / Todavía no.
 4. Disco: lo MIRAR de más de 1 GB se investiga y, si hay que decidir, una ficha con pregunta.

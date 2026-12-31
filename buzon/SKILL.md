@@ -48,7 +48,7 @@ Un tablero por proyecto: no se crea un segundo ni se comparte con nadie.
 
 ## Ficha
 
-`titulo` (producto, sin jerga) · `cita` (palabras literales del usuario) · `estado` · `area` (por ejemplo Juego, Arte, Herramientas, Difusión…) · `padre` (id, o vacío) · `resumen` (1-2 frases: cómo está hoy) · `pregunta` + `opciones[]` (solo si espera al usuario) · `respuesta`/`respondido` (los escribe el tablero) · `sesion` (`local_…`) · `relevo` (sesión que está tomando el relevo) · `tarjeta` (`task_id` y día de la que espera un toque) · `rama` · `base` · `enlaces[{t,u}]` (solo https) · `creado`, `actualizado` (ISO).
+`titulo` (producto, sin jerga) · `cita` (palabras literales del usuario) · `estado` · `area` (por ejemplo Juego, Arte, Herramientas, Difusión…) · `padre` (id, o vacío) · `resumen` (1-2 frases: cómo está hoy) · `pregunta` + `opciones[]` (solo si espera al usuario) · `respuesta`/`respondido` (los escribe el tablero) · `sesion` (`local_…`) · `relevo` (sesión que está tomando el relevo) · `tarjeta` (`task_id` y día de la que espera un toque) · `encargo` (brief de una `nueva` que la app no dejó abrir ni con tarjeta) · `rama` · `base` · `enlaces[{t,u}]` (solo https) · `creado`, `actualizado` (ISO).
 
 Estados: `nueva` → `marcha` → `espera` (falta una respuesta) o `consola` (falta que lo pruebe en la DS) → `hecha`. Aparte: `despues`, `descartada`. Al recoger una `respuesta` se actúa, se borra junto con `pregunta` y `opciones` y se cambia el estado.
 
@@ -64,7 +64,7 @@ Estados: `nueva` → `marcha` → `espera` (falta una respuesta) o `consola` (fa
 **Un encargo aceptado llega hasta el final sin pedir «sigue» ni permiso para continuar.** Autoriza todas las hijas y relevos que necesite, no empezar algo que el usuario no haya pedido (una ficha sin `cita` se le ofrece). En cada turno, lo abra quien lo abra, se mira el tablero y se da el paso siguiente de lo encargado; si lo abre el usuario, antes de contestar o ponerse con otra cosa se abre lo que esperaba sesión («Cuándo deja abrir la app»). Solo se para por una decisión de producto o uno de los síes de «Relevo, unión y cierre», y mientras llega avanza lo que no dependa de ella.
 
 - **Se contesta aquí:** consultas y lecturas cortas (ayudante `lector`). Ficha solo si deja algo pendiente.
-- **Hija:** toda obra. Una hija, una entrega visible. Otro tema es otra hija, aunque la primera siga abierta. Dos hijas no tocan los mismos archivos a la vez: la segunda espera como `nueva`, se dice en su `resumen` y, en cuanto acabe la primera, se abre desde la rama de esta (o desde la de la versión, si ya está unida).
+- **Hija:** toda obra. Una hija, una sola entrega visible y corta: lo que se pueda ver o probar por partes se reparte en varias. Otro tema es otra hija, aunque la primera siga abierta. Dos hijas no tocan los mismos archivos a la vez: la segunda espera como `nueva`, se dice en su `resumen` y, en cuanto acabe la primera, se abre desde la rama de esta (o desde la de la versión, si ya está unida).
 - **Para después:** ideas sin decisión. Se apuntan y no se empieza nada.
 - El freno (`freno.ps1`) impide hacer obra aquí. Si salta, no se rodea: se abre una hija. Solo lo levanta el usuario escribiendo «hazlo tú aquí».
 - El freno solo deja pasar aquí los ayudantes `lector`, `relevo`, `cierre`, `Explore`, `web-fetch` y `claude-code-guide` (lo que hacen ellos ya no lo mira) y la carpeta `notas/` de la raíz del proyecto. `cierre` hace obra: solo se lanza con el sí del usuario a esa entrega. Con el sí a unir, él une y retira la copia; con el sí a subirla a la DS, él la sube (tramo «Subir»): el encargo dice la carpeta, la ROM y si es el juego completo.
@@ -91,21 +91,21 @@ Criterios de aceptación: <pasos observables>.
 Guardado: commit por rutas de cada tanda en tu rama; súbela solo si el AGENTS.md del proyecto lo permite. No unas a <rama principal>, subas nada a la DS, publiques ni borres algo que no esté guardado en git, aunque lo veas en las decisiones, hasta que la madre te pase el sí del usuario a eso mismo.
 Enseñar: solo imágenes de la ROM real; si es una maqueta, la palabra MAQUETA va en la imagen.
 Temporales: en tu scratchpad; nada generado que pase de 500 MB sin borrarlo al acabar.
-Al terminar: ficha al día (estado, resumen, enlaces), temporales borrados y un último mensaje en tu propia sesión con rama, commit, qué encontró cada ronda de revisión, qué cambió y qué falta. Le llega solo a la madre: no uses `SendMessage`, que le quita el turno en que puede abrir la siguiente.
-Si tu contexto se resume dos veces, guarda, escribe en la ficha hechos, pendientes, siguiente paso y «PIDE RELEVO», y SIGUE trabajando: la madre lo ve ahí. Solo paras cuando te confirme que la nueva ha tomado el relevo: guarda, pon al día la ficha, manda a la nueva tu último commit con `SendMessage` y no escribas más.
+Al terminar: ficha al día (estado, resumen, enlaces), temporales borrados y un último mensaje en tu propia sesión con rama, commit, qué encontró cada ronda de revisión, qué cambió y qué falta. Le llega solo a la madre: no uses `SendMessage`.
+Que la app resuma tu contexto no pide relevo: relee la ficha y sigue. Solo si de verdad pierdes el hilo (repites trabajo hecho, ya no sabes qué falta), guarda, escribe en la ficha hechos, pendientes, siguiente paso y «PIDE RELEVO», avisa una vez a la madre con `SendMessage` y SIGUE trabajando. Solo paras cuando te confirme que la nueva ha tomado el relevo: guarda, pon al día la ficha, manda a la nueva tu último commit con `SendMessage` y no escribas más.
 ```
 
 ### Cuándo deja abrir la app
 
-Con Remote Control, solo en un turno que empieza con un mensaje del usuario: no en los que abre otra sesión o un evento, ni con un mensaje suyo que entra a mitad de otro turno. `SendMessage` a una sesión ya abierta funciona siempre.
+Con Remote Control, solo en un turno que empieza con un mensaje del usuario: no en los que abre otra sesión o un evento, ni con un mensaje suyo que entra a mitad de otro turno. `SendMessage` a una sesión ya abierta funciona siempre. Al usuario no se le pregunta desde dónde escribe ni se le pide que cambie de sitio.
 
 - **Turno del usuario.** Lo primero, abrir lo pendiente: los «PIDE RELEVO» sin `relevo` vivo y las `nueva` con `cita` que ya puedan empezar. Si la ficha tiene `tarjeta`, antes `dismiss_task`: si la retira, se borra el campo y se abre. Si no, puede estar arrancando: en ese turno no se abre otra; en el siguiente, solo si ni la ficha ni `list_sessions` enseñan que arrancó, borrando antes el campo.
-- **Cualquier otro turno.** Las fichas con `tarjeta` ya están servidas: no se tocan. Con las demás pendientes se intenta una vez en todo el turno y, si la app lo rechaza, cada una recibe su tarjeta: el mismo `start_session` con `initiation: "own_initiative"` y el brief completo, y su `task_id` y el día en `tarjeta`. Se le dice al usuario en una línea que la arranca con un toque o escribiendo aquí; si la app tampoco admite la tarjeta, que escriba aquí para que empiece. En un relevo, mientras, la vieja sigue («Relevo», 3).
+- **Cualquier otro turno.** Las fichas con `tarjeta` ya están servidas: no se tocan. Con las demás pendientes se intenta una vez en todo el turno y, si la app lo rechaza, cada una recibe su tarjeta: el mismo `start_session` con `initiation: "own_initiative"` y el brief completo, y su `task_id` y el día en `tarjeta`. Se le dice al usuario en una línea que la arranca con un toque o escribiendo aquí; si la app tampoco admite la tarjeta, se le dice una sola vez que escriba aquí para que empiece; el brief de una `nueva`, sin el comienzo de tarjeta, se guarda en `encargo` (se borra al abrirla o si el encargo cambia) y el de un relevo sale de la ficha. En un relevo, mientras, la vieja sigue («Relevo», 3).
 - La tarjeta que ya no hace falta o cuyo encargo cambia se retira con `dismiss_task` y se borra el campo; si no se deja, su sesión ya existe y se le escribe a ella.
 
 El brief de una tarjeta empieza así: «Antes de nada, lee la ficha. Si no tiene `tarjeta` o ya no está <en `nueva` | en `marcha` con «PIDE RELEVO», `sesion` <la vieja> y sin otro `relevo` vivo>, para, titúlate `RELEVADA` y dilo: ese encargo ya no es tuyo. Si sigue así, en una sola escritura con `ifVersion` borra `tarjeta` y pon <`sesion`, `rama`, `base` <base> y `estado: marcha` | `relevo`> con tus datos (`get_session` con `self`); si choca, vuelve a leer y a comprobar».
 
-El límite no se rodea: ni apagando Remote Control, ni con la nube, la línea de comandos o una tarea programada, ni con sesiones abiertas de antemano para guardarles trabajo.
+El límite no se rodea: ni apagando Remote Control, ni con la nube, la línea de comandos o una tarea programada, ni con sesiones abiertas de antemano, ni metiendo un encargo en una hija que ya terminó otro.
 
 ## Si una hija parece esperar al usuario
 

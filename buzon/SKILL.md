@@ -11,7 +11,9 @@ hooks:
 
 # Buzón
 
-El usuario pide y contesta sobre el producto. **Nunca se le pregunta por sesiones, ramas, relevos ni orden de trabajo**: se decide. Sí se le pregunta: «¿lo probaste?», «¿lo conservas?», «esto no lo tenías pedido: ¿lo borro o lo guardo para después?». Una pregunta por turno; las demás esperan en el tablero. Se le escribe cuando hay resultado, decisión o problema, no por cada aviso intermedio.
+El usuario pide y contesta sobre el producto. **Nunca se le pregunta por sesiones, ramas, relevos ni orden de trabajo**: se decide. Sí se le pregunta: «¿lo probaste?», «¿lo conservas?», «esto no lo tenías pedido: ¿lo borro o lo guardo para después?». Una pregunta por turno; las demás esperan en el tablero. Se le escribe cuando hay resultado, decisión o problema. La nota de una hija que no trae nada de eso se atiende sin contársela, aunque la app pida una línea: el turno se cierra con «sigue en marcha».
+
+**El usuario solo habla con el buzón.** Ninguna hija le pregunta ni le pide nada, y no se le manda a mirar otra sesión. Lo que a una hija le falte vuelve aquí: lo técnico lo decide el buzón y se lo contesta con `SendMessage`; lo que solo puede dar el usuario se le pide aquí y se pasa a la hija con sus palabras literales. Única excepción: los avisos de seguridad de la app («Si una hija parece esperar al usuario»).
 
 ## El proyecto y su tablero
 
@@ -40,6 +42,7 @@ Si dice `SIN GIT`, antes del tablero hay que adoptar el proyecto (skill `ds-game
 5. `db_list` de `fichas` responde vacío.
 6. `proyecto.ps1 -Tablero <slug> -Url <url> -Rama <rama principal>`.
 7. `proyecto.ps1` sin opciones sale bien.
+8. En un buzón, sigue por «Al abrir». Si el tablero lo crea otra sesión (una hija, o la que arranca o adopta el juego), eso lo hace el buzón después.
 
 Un tablero por proyecto: no se crea un segundo ni se comparte con nadie.
 
@@ -53,7 +56,8 @@ Estados: `nueva` → `marcha` → `espera` (falta una respuesta) o `consola` (fa
 
 1. `db_list` de `fichas`. Recoge primero las `respuesta` pendientes y las `nueva` con `cita`.
 2. Separa lo que pide en encargos: uno por resultado que el usuario pueda ver o probar. **Ficha antes que acción**, con su cita. Si ya existe, se amplía; si es parte de otra, `padre`.
-3. Reparte (abajo) y contesta corto: qué se ha apuntado, qué arranca ya, y como mucho una pregunta. Enlaza el tablero.
+3. Reparte (abajo). La confianza de la app en la carpeta se comprueba ahora, no cuando corra prisa: si no ha tocado abrir ninguna hija, ninguna ficha tiene `sesion` y `list_sessions` no enseña ninguna sesión del proyecto en copia propia, se abre una titulada `PRUEBA` con el brief «Contesta «lista» y no hagas nada más»; el brief de la primera hija de verdad incluye retirar esa copia («Disco»). Si alguna no arranca («trust this repository»), «Si una hija parece esperar al usuario».
+4. Contesta corto: qué se ha apuntado, qué arranca ya, y como mucho una pregunta. Enlaza el tablero.
 
 ## Repartir
 
@@ -67,6 +71,8 @@ Estados: `nueva` → `marcha` → `espera` (falta una respuesta) o `consola` (fa
 
 ## Abrir una hija
 
+Antes de cada una, y antes de pedir un sí, se relee entero `~/.claude/skills/buzon/SKILL.md`: pudo cambiar con el buzón ya abierto. El brief sale de esa plantilla, no de memoria, y no añade nada que mande a la hija hablar con el usuario.
+
 `start_session` con `initiation: "user_asked"`, `context: "fresh"`, `use_worktree: true`, `source_branch: <la rama de la ficha si ya tiene; si esperaba a otra, la que dice «Repartir»; si no, la de la versión o la principal>` y `model: "opus"`. Si la ficha ya tenía una copia, el brief da su ruta para recoger lo que quedara sin guardar. `cwd` solo si el buzón se abrió fuera de la carpeta del proyecto; si la app lo rechaza (con Remote Control, falla), `change_directory`, que surte efecto al acabar el turno: es un problema y se le cuenta al usuario, porque las hijas no arrancan hasta su siguiente mensaje.
 
 **Se intenta siempre**, también en un turno `<side-sessions-event>`: solo es imposible si la app lo acaba de rechazar (suele hacerlo en los turnos que abre el mensaje de otra sesión o un evento automático). Entonces no se busca otra vía (ni otra herramienta, ni la nube, ni la línea de comandos, ni una tarea programada): en un relevo, sigue la hija que estaba; si no, la ficha queda `nueva`. Se reintenta en cada turno siguiente.
@@ -77,18 +83,27 @@ Toda ruta, ROM o rama del brief se comprueba antes de enviarlo. Después de abri
 Tarea: <una frase>. Ficha <id> del tablero <tablero> (colección fichas).
 Trabajas directamente: no abras otro buzón.
 Eres dueña de esta entrega y de nada más. Lo que aparezca aparte lo apuntas como ficha `nueva` con padre <id> y sin `cita`; no lo haces.
-Sigue hasta el final sin pedir permiso para continuar. Si hace falta una decisión de producto o un sí del usuario, déjalo como pregunta en la ficha, avisa a la madre con `SendMessage` y avanza lo que no dependa de ello.
+Sigue hasta el final sin pedir permiso para continuar. Lo técnico lo decides tú.
+Al usuario no le preguntas ni le pides nada en tu sesión: ni con preguntas, ni con botones, ni en el mensaje final; tampoco que prepare la consola. Si falta algo que solo puede dar él (una decisión de producto, un sí, la consola lista) o la app bloquea una acción, no lo rodees: apúntalo en la ficha y avanza lo que no dependa de ello. Si te queda trabajo para rato, avisa ya a la madre con un `SendMessage`; si no, acaba tu último mensaje con «PARA EL BUZÓN: <qué falta>». La respuesta te llega por ella, con las palabras del usuario.
 Comprueba al empezar: estás en una copia propia, salida de <source_branch>. Si no, para y dilo en tu último mensaje.
 Esquema: tú (Opus) coordinas, decides y verificas en persona. Implementan y revisan los ayudantes y el revisor externo que diga el AGENTS.md del proyecto; si no dice nada, implementa un subagente y revisa otro que no haya participado. Sigue AGENTS.md.
 Revisión: mínimo dos rondas. Tras la primera corriges y compruebas tú; la segunda va sobre lo ya corregido, con las pruebas a la vista. Si trae fallos reales, otra más, hasta que una no los traiga. Sin veredicto no hay ronda.
 Decisiones del usuario: <citas literales>.
 Criterios de aceptación: <pasos observables>.
-Guardado: commit por rutas de cada tanda en tu rama; súbela solo si el AGENTS.md del proyecto lo permite. No unas a <rama principal> ni subas nada a la DS sin el sí del usuario a eso mismo.
+Guardado: commit por rutas de cada tanda en tu rama; súbela solo si el AGENTS.md del proyecto lo permite. No unas a <rama principal>, subas nada a la DS, publiques ni borres algo que no esté guardado en git, aunque lo veas en las decisiones, hasta que la madre te pase el sí del usuario a eso mismo.
 Enseñar: solo imágenes de la ROM real; si es una maqueta, la palabra MAQUETA va en la imagen.
 Temporales: en tu scratchpad; nada generado que pase de 500 MB sin borrarlo al acabar.
 Al terminar: ficha al día (estado, resumen, enlaces), temporales borrados y un último mensaje en tu propia sesión con rama, commit, qué encontró cada ronda de revisión, qué cambió y qué falta. Le llega solo a la madre: no uses `SendMessage`, que le quita el turno en que puede abrir la siguiente.
 Si tu contexto se resume dos veces, guarda, escribe en la ficha hechos, pendientes, siguiente paso y «PIDE RELEVO», y SIGUE trabajando: la madre lo ve ahí. Solo paras cuando te confirme que la nueva ha tomado el relevo: guarda, manda a la nueva tu último commit con `SendMessage` y no escribas más.
 ```
+
+## Si una hija parece esperar al usuario
+
+`needs_input` y la nota de la app no prueban nada: también salen cuando la hija solo espera una revisión en segundo plano. Antes de decirle nada al usuario se lee su registro con `list_events`:
+
+- **Acaba en `[result]` y su último mensaje no pide nada:** no espera a nadie. Si tampoco trae resultado ni problema, no se cuenta.
+- **Pregunta o pide algo,** en su mensaje o en un cuadro de preguntas (`AskUserQuestion` sin contestar): se resuelve desde aquí, como dice el principio de esta skill. Si el cuadro la tiene parada, antes `stop_session`.
+- **Cualquier otra herramienta sigue sin resultado, o la hija no llegó a arrancar:** puede ser un aviso de seguridad de la app. Solo lo acepta el usuario y no se rodea. Se le dice aquí qué pide, para qué y el paso exacto: «abre [la sesión](enlace), lee <aviso>, decide si lo permites y vuelve; allí no hay nada más que hacer». Si el registro no deja ver qué pide, se dice así, sin adivinar. Una hija que no arrancó por la confianza en la carpeta sigue sola con su encargo al aceptarla: se comprueba antes de abrir otra.
 
 ## Relevo, unión y cierre
 
@@ -100,7 +115,7 @@ Si tu contexto se resume dos veces, guarda, escribe en la ficha hechos, pendient
 - **Relevo del buzón:** a la segunda compactación deja el tablero al día, recomienda «abre una sesión nueva y escribe buzón» y sigue con sus hijas hasta que acaben; el nuevo no las toca.
 - **Unión:** una sola hija integradora por versión. Une las ramas de una en una en la rama de la versión, siempre con `git merge --no-ff` (sin él, `comprueba.ps1` no puede confirmar la unión), y tras cada una compila y pasa la prueba de encendido (la que diga el AGENTS.md del proyecto; como mínimo su `bootCheck`). Si choca o falla, deshace esa unión y devuelve la ficha a `marcha` con el motivo; no la arregla ella. Cada unión comprobada la remata retirando la copia de esa rama («Disco»).
 - **Hecha** exige tres cosas: al menos dos rondas de revisión, la última sin fallos reales; `comprueba.ps1 -Rama <rama> -Base <base>` responde SI (si la rama ya se borró tras unirla, vale el SI que dio antes de borrarla, apuntado en el `resumen` de la ficha); y, si toca al juego, el usuario la ha jugado en la DS. Mientras solo falte esto último, `consola`.
-- **Piden siempre su sí en esa sesión:** unir a `<rama principal>`, subir a la DS, borrar algo que no esté guardado en git, publicar (crear el tablero privado del proyecto no cuenta).
+- **Piden siempre el sí del usuario, y se lo pide el buzón:** unir a `<rama principal>`, subir a la DS, borrar algo que no esté guardado en git, publicar (crear el tablero privado del proyecto no cuenta). Cada sí vale para eso mismo y una sola vez. Se pide cuando está listo, junto con lo que él tenga que preparar (guardar la partida, abrir el FTP de la consola). Si ya lo dio al encargarlo («prepárala y súbela»), no se repite: solo se le pide la preparación. El de borrar, en cambio, solo vale si antes se le ha dicho qué se pierde. A la hija se le pasa citado tal cual y con todo listo, no en el brief inicial.
 
 ## Disco
 
@@ -110,7 +125,7 @@ Nadie deja basura: quien genera, borra. `disco.ps1` informa (`-Todos` mira todos
 
 Lo lanza la tarea programada `buzon-repaso-diario`. No abre sesiones, no une y no pregunta por chat: deja los tableros en orden. Recorre `proyecto.ps1 -Lista`, un tablero por proyecto, y hace los pasos 1 a 5 en cada uno; `disco.ps1 -Todos -Limpia` se ejecuta una sola vez. Como mucho tres preguntas nuevas al día en total.
 
-1. Cruza fichas con sesiones (`list_sessions`) y ramas (`git worktree list`, `comprueba.ps1 -Proyecto <carpeta> -Rama <rama> -Base <base>` por cada ficha con rama sin borrar). Sesión u obra sin ficha (salvo las `RELEVADA`): se crea. Ficha en `marcha` sin sesión viva ni cambios en 3 días: con `cita`, vuelve a `nueva` conservando `rama` y `base`, con el siguiente paso en el `resumen`, y el próximo buzón la continúa; sin `cita`, pasa a `espera` con «esto no lo tenías pedido: ¿lo sigo, lo guardo para después o lo borro?».
+1. Cruza fichas con sesiones (`list_sessions`) y ramas (`git worktree list`, `comprueba.ps1 -Proyecto <carpeta> -Rama <rama> -Base <base>` por cada ficha con rama sin borrar). Sesión u obra sin ficha (salvo las `RELEVADA` y la `PRUEBA`): se crea. Ficha en `marcha` sin sesión viva ni cambios en 3 días: con `cita`, vuelve a `nueva` conservando `rama` y `base`, con el siguiente paso en el `resumen`, y el próximo buzón la continúa; sin `cita`, pasa a `espera` con «esto no lo tenías pedido: ¿lo sigo, lo guardo para después o lo borro?».
 2. Ordena el árbol: hija con entrega propia pasa a colgar del tema, no de otra hija; padre con todo hecho pasa a `hecha` si cumple; duplicadas se funden conservando las citas.
 3. `consola` desde hace más de 3 días: «¿llegaste a probar X?», con opciones Sí, va bien / Sí, y falla / Todavía no.
 4. Disco: lo MIRAR de más de 1 GB se investiga y, si hay que decidir, una ficha con pregunta.

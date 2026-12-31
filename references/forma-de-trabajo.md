@@ -15,7 +15,7 @@ Reglas comunes a todos los juegos. Se leen al empezar cualquier trabajo en un pr
 
 - En términos de producto: qué cambia para quien juega, qué riesgo tiene, qué se pierde con cada opción. Sin jerga de git, compiladores ni registros, y sin estimar horas de desarrollo.
 - Solo se pregunta lo que cambia el juego y no tiene una respuesta razonable, y siempre con recomendación; el resto se decide y se cuenta después. Cuántas preguntas por turno: `../buzon/SKILL.md`.
-- Se propone el siguiente paso corto, no un plan completo. En trabajos largos, avisos breves de cómo va.
+- Se propone el siguiente paso corto, no un plan completo. Cuándo se le escribe en un trabajo largo: `../buzon/SKILL.md`.
 
 ## 2. Ciclo de una entrega
 
